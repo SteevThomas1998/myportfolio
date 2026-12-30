@@ -9,11 +9,13 @@ import { useReducedMotion } from "framer-motion"
 import { useTheme } from "next-themes"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX, X } from "lucide-react"
 import { Key } from "@/components/game/key"
-import { MAX_HITS } from "@/lib/game/combat"
+import { ShareRun } from "@/components/game/share-run"
+import { MODES } from "@/lib/game/combat"
+import { clock, MODE_NAMES, type Run } from "@/lib/game/share"
 import { createGame, loadArt, type Art, type Game, type GameEvent, type Spot } from "@/lib/game/engine"
-import { buildings, cinemas, doors, skills, START_X } from "@/lib/game/level"
+import { BOSS, buildings, cinemas, doors, skills, START_X } from "@/lib/game/level"
 import { GAME_NAME, HOW_TO_PLAY, PAUSE_GAME } from "@/lib/game/controls"
-import { getProgress, setProgress, unlock, useProgress } from "@/lib/game/progress"
+import { getProgress, modeOf, setProgress, unlock, useProgress } from "@/lib/game/progress"
 import { createSound, type Sound } from "@/lib/game/sound"
 import { cn } from "@/lib/utils"
 
@@ -67,10 +69,14 @@ export function GameHome() {
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
     const [near, setNear] = useState<Spot | null>(null)
     const [guarding, setGuarding] = useState(0)
-    const [hits, setHits] = useState(MAX_HITS)
+    const [hits, setHits] = useState(3)
+    const [maxHits, setMaxHits] = useState(3)
+    const [boss, setBoss] = useState(false)
+    const [run, setRun] = useState<Run | null>(null)
+    const timer = useRef<HTMLSpanElement>(null)
     const [leaving, setLeaving] = useState<string | null>(null)
     const [slate, setSlate] = useState(0)
-    const [panel, setPanel] = useState<"story" | "skills" | null>(null)
+    const [panel, setPanel] = useState<"story" | "skills" | "share" | null>(null)
     const progress = useProgress()
     const calm = !!useReducedMotion()
     const savedFurtherOn = progress.x !== null && progress.x > buildings[0].w
@@ -78,6 +84,18 @@ export function GameHome() {
     const go = useCallback((next: Phase) => {
         phaseNow.current = next
         setPhase(next)
+    }, [])
+
+    /** Keep the place, the hour and the clock for next time */
+    const save = useCallback(() => {
+        const g = game.current
+        if (g) setProgress({ x: g.checkpoint, hour: g.hour, time: getProgress().time === null ? null : g.elapsed })
+    }, [])
+    /** Show the lights he has left, and whether Legacy Code still stands */
+    const count = useCallback(() => {
+        setHits(game.current?.hits ?? 3)
+        setMaxHits(game.current?.maxHits ?? 3)
+        setBoss(game.current?.boss ?? false)
     }, [])
 
     const sync = useCallback(() => {
@@ -106,8 +124,13 @@ export function GameHome() {
             case "hit": s?.hit(); break
             case "down": s?.fall(); retake(); break
             case "fall": s?.fall(); retake(); break
+            case "roar": s?.roar(); break
+            case "tool": s?.tool(); break
+            case "shielded": s?.shielded(); break
             case "fixed":
                 s?.fixed()
+                if (e.bug.kind === "boss") unlock("refactored")
+                else if (e.bug.kind === "moth") unlock("night-shift")
                 setGuarding((n) => n && (game.current?.guarding(e.bug.cinema) ?? 0))
                 break
             case "cleared": {
@@ -147,30 +170,40 @@ export function GameHome() {
                 }
                 break
             }
-            case "finale":
+            case "finale": {
                 game.current?.pause()
+                const time = saved.time === null ? null : game.current?.elapsed ?? null
+                const before = saved.best[saved.runMode]
+                const best = time !== null && (before === undefined || time < before)
+                setProgress({ time, ...(best && { best: { ...saved.best, [saved.runMode]: time } }) })
+                if (saved.runMode === "hard") unlock("hard-mode")
+                setRun({ time, mode: saved.runMode, takes: saved.takes, skills: saved.skills.length, allSkills: skills.length, best })
                 go("finale")
+            }
         }
-        setHits(game.current?.hits ?? MAX_HITS)
-    }, [go])
+        count()
+    }, [go, count])
 
     /** Put him on a roof. The name and the city stay still until he moves. */
     const place = useCallback((x: number, hour: number | null = null) => {
         if (!art.current || !canvasRef.current) return
-        const { lit, skills: found, bugs } = getProgress()
+        const progress = getProgress()
+        const { lit, skills: found, bugs, level, time } = progress
         game.current?.destroy()
         setNear(null)
         setLeaving(null)
-        setHits(MAX_HITS)
         game.current = createGame({
-            canvas: canvasRef.current, art: art.current, lit, skills: found, x, hour, calm, bugs, onEvent,
-            onFrame: (left) => {
+            canvas: canvasRef.current, art: art.current, lit, skills: found, x, hour, calm, level: bugs ? level : null, elapsed: time ?? 0, onEvent,
+            onFrame: (left, elapsed) => {
+                const now = clock(elapsed)
+                if (timer.current && timer.current.textContent !== now) timer.current.textContent = now
                 // His name hangs in the sky, further off than the rooftops
                 if (title.current) title.current.style.transform = `translate3d(${-left * 0.55}px, 0, 0)`
             },
         })
         game.current.play()
-    }, [calm, onEvent])
+        count()
+    }, [calm, onEvent, count])
 
     const load = useCallback(() => {
         setStatus("loading")
@@ -187,12 +220,12 @@ export function GameHome() {
         sound.current = createSound()
         load()
         return () => {
-            if (game.current && phaseNow.current !== "ready") setProgress({ x: game.current.checkpoint, hour: game.current.hour })
+            if (phaseNow.current !== "ready") save()
             game.current?.destroy()
             game.current = null
             sound.current?.destroy()
         }
-    }, [load])
+    }, [load, save])
 
     const start = useCallback(() => {
         if (!game.current || phaseNow.current === "playing") return
@@ -224,9 +257,9 @@ export function GameHome() {
         if (phaseNow.current !== "playing") return
         game.current?.pause()
         sound.current?.pause()
-        setProgress({ x: game.current?.checkpoint ?? null, hour: game.current?.hour ?? null })
+        save()
         go("paused")
-    }, [go])
+    }, [go, save])
 
     // Stop drawing while the game is off screen, and pause a run in progress
     useEffect(() => {
@@ -351,7 +384,7 @@ export function GameHome() {
     }, [leaving, router, calm])
 
     const newGame = () => {
-        setProgress({ lit: [], skills: [], cleared: [], takes: 1, x: null, hour: null })
+        setProgress({ lit: [], skills: [], cleared: [], takes: 1, x: null, hour: null, time: 0, runMode: modeOf(getProgress()) })
         place(START_X)
         game.current?.pause()
         start()
@@ -361,12 +394,19 @@ export function GameHome() {
         setProgress({ sound: next })
         sound.current?.play(next)
     }
-    const toggleBugs = () => {
-        const next = !getProgress().bugs
-        setProgress({ bugs: next })
-        game.current?.setBugs(next)
+    /** On to the next setting: explore, easy, normal, hard. Partway through, a run keeps its easiest. */
+    const nextMode = () => {
+        const saved = getProgress()
+        const mode = MODES[(MODES.indexOf(modeOf(saved)) + 1) % MODES.length]
+        const fresh = !saved.lit.length && (game.current?.elapsed ?? 0) < 1
+        const level = mode === "off" ? null : mode
+        setProgress({
+            bugs: !!level, ...(level && { level }),
+            runMode: fresh || MODES.indexOf(mode) < MODES.indexOf(saved.runMode) ? mode : saved.runMode,
+        })
+        game.current?.setLevel(level)
         setGuarding(near?.kind === "cinema" ? game.current?.guarding(near.index) ?? 0 : 0)
-        setHits(MAX_HITS)
+        count()
     }
     const openPanel = (which: "story" | "skills") => {
         pause()
@@ -394,10 +434,13 @@ export function GameHome() {
     const pad = "pointer-events-auto flex pixel-btn h-[min(3.5rem,15.5vw)] w-[min(3.5rem,15.5vw)] touch-none sm:h-16 sm:w-16 items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
 
+    const mode = modeOf(progress)
+    const modeLabel = mode === "off" ? "off" : MODE_NAMES[mode]
+
     const musicSwitch = (
         <button type="button" onClick={toggleSound} aria-label={progress.sound ? "Turn the music off" : "Turn the music on"} className={cn(mono, "flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium", progress.sound && "text-reel-sodium")}>
             {progress.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-            <span className={cn(phase === "playing" && "hidden sm:inline")}>Music {progress.sound ? "on" : "off"}</span>
+            <span className={cn("whitespace-nowrap", phase === "playing" && "hidden lg:inline")}>Music {progress.sound ? "on" : "off"}</span>
         </button>
     )
 
@@ -465,8 +508,8 @@ export function GameHome() {
                             {savedFurtherOn && status === "ready" && (
                                 <button type="button" onClick={() => { place(getProgress().x ?? START_X, getProgress().hour); start() }} className={button}>Carry on from last time</button>
                             )}
-                            <button type="button" onClick={toggleBugs} aria-pressed={!progress.bugs} title="Play with or without the bugs" className={cn(button, "max-sm:px-4")}>
-                                {progress.bugs ? "Just explore" : "Bring the bugs back"}
+                            <button type="button" onClick={nextMode} aria-label={`Bugs: ${modeLabel}. Change`} className={cn(button, "max-sm:px-4")}>
+                                Bugs: {modeLabel}
                             </button>
                         </div>
                     </div>
@@ -480,11 +523,11 @@ export function GameHome() {
             {/* HUD */}
             {phase === "playing" && (
                 <div className="pointer-events-none absolute inset-x-0 top-14 flex items-start justify-between gap-3 px-5 pt-3 sm:px-8">
-                    <div className={cn(mono, "flex flex-wrap items-center gap-x-5 pixel gap-y-1 bg-reel-ink/80 px-3")}>
+                    <div className={cn(mono, "flex flex-wrap items-center gap-x-5 sm:max-lg:gap-x-4 pixel gap-y-1 bg-reel-ink/80 px-3")}>
                         <span className="flex min-h-11 items-center text-reel-sodium">Take {String(progress.takes).padStart(2, "0")}</span>
                         {progress.bugs && (
-                            <span className="flex items-center gap-1" role="img" aria-label={`${hits} of ${MAX_HITS} lights left`}>
-                                {Array.from({ length: MAX_HITS }, (_, i) => (
+                            <span className="flex items-center gap-1" role="img" aria-label={`${hits} of ${maxHits} lights left`}>
+                                {Array.from({ length: maxHits }, (_, i) => (
                                     <Sun key={i} className={cn("h-4 w-4", i < hits ? "fill-reel-sodium text-reel-sodium" : "text-reel-bone/40")} />
                                 ))}
                             </span>
@@ -497,13 +540,14 @@ export function GameHome() {
                                 />
                             ))}
                         </span>
+                        {progress.time !== null && <span ref={timer} role="timer" aria-label="Time so far" className="min-w-[3.2em] tabular-nums">{clock(progress.time)}</span>}
                         <button type="button" onClick={() => openPanel("skills")} className="pointer-events-auto min-h-11 uppercase underline decoration-reel-bone/40 underline-offset-4 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium">
                             Skills {progress.skills.length}/{skills.length}
                         </button>
                     </div>
                     <div className="pixel pointer-events-auto flex items-center bg-reel-ink/80 pl-1">
                         <button type="button" onClick={() => show("work")} className={cn(mono, "min-h-11 whitespace-nowrap px-2 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium")}>
-                            Skip<span className="hidden sm:inline"> to the work</span>
+                            Skip<span className="hidden lg:inline"> to the work</span>
                         </button>
                         {musicSwitch}
                         <button type="button" onClick={pause} className={chip} aria-label="Pause"><Pause className="h-5 w-5" /></button>
@@ -527,7 +571,7 @@ export function GameHome() {
                         </div>
                     ) : guarding > 0 ? (
                         <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-[#c9f4ff]")}>
-                            {guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear {guarding === 1 ? "it" : "them"} to switch on
+                            {boss && near.index === BOSS.cinema ? "Legacy Code runs this one. Beat it to switch on" : `${guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear ${guarding === 1 ? "it" : "them"} to switch on`}
                         </p>
                     ) : (
                         <button
@@ -576,7 +620,7 @@ export function GameHome() {
                     <h2 className="game-title font-display text-6xl sm:text-8xl short:!text-4xl">Intermission</h2>
                     <div className="flex max-w-xl flex-wrap justify-center gap-4">
                         <button type="button" onClick={start} className={cn(button, primary)}>Resume</button>
-                        <button type="button" onClick={toggleBugs} className={button}>Bugs: {progress.bugs ? "on" : "off"}</button>
+                        <button type="button" onClick={nextMode} aria-label={`Bugs: ${modeLabel}. Change`} className={button}>Bugs: {modeLabel}</button>
                         <button type="button" onClick={toggleSound} className={button}>Music: {progress.sound ? "on" : "off"}</button>
                         <button type="button" onClick={howToPlay} className={button}>How to play</button>
                         <button type="button" onClick={newGame} className={button}>Start again</button>
@@ -591,13 +635,22 @@ export function GameHome() {
                     style={{ backgroundImage: "linear-gradient(to top, rgb(var(--reel-ink)) 8%, rgb(var(--reel-ink) / 0.7) 45%, transparent 75%), url(/cinema/hero-plate.webp)" }}
                 >
                     <h2 className="game-title font-display text-[clamp(3rem,9vw,8rem)] leading-[0.95]">The city&apos;s back on.</h2>
+                    {run && run.time !== null && (
+                        <p className="pixel mt-6 flex flex-wrap items-baseline justify-center gap-x-5 bg-reel-ink/85 px-5 py-3 font-pixel text-sm uppercase">
+                            <span className="font-display text-4xl text-reel-sodium">{clock(run.time)}</span>
+                            {MODE_NAMES[run.mode]}
+                            <span className={cn(run.best && "text-reel-sodium")}>{run.best ? "Your best time" : `Best ${clock(progress.best[run.mode] ?? run.time)}`}</span>
+                        </p>
+                    )}
                     <p className="mt-6 max-w-lg font-sans text-lg text-reel-bone/85 sm:text-xl short:hidden">
                         Four screens lit in {progress.takes === 1 ? "a single take" : `${progress.takes} takes`}, with {progress.skills.length} of {skills.length} skill reels found.
                         If you have a screen that needs lighting, I&apos;d like to hear about it.
                     </p>
                     <div className="mt-8 flex flex-wrap justify-center gap-4">
                         <button type="button" onClick={() => show("contact")} className={cn(button, primary)}>Get in touch</button>
+                        {run && <button type="button" onClick={() => setPanel("share")} className={button}>Share my run</button>}
                         <Link href="/projects" className={button}>All projects</Link>
+                        <button type="button" onClick={newGame} className={button}>Play again</button>
                         <button type="button" onClick={start} className={button}>Keep exploring</button>
                     </div>
                 </div>
@@ -609,7 +662,7 @@ export function GameHome() {
                 onOpenChange={(open) => {
                     if (open) return
                     setPanel(null)
-                    start()
+                    if (panel !== "share") start()
                 }}
             >
                 <Dialog.Portal>
@@ -618,7 +671,12 @@ export function GameHome() {
                         aria-describedby={undefined}
                         className="reel-night fixed left-1/2 top-1/2 z-[95] max-h-[88dvh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 pixel overflow-y-auto bg-reel-ink p-6 text-reel-bone outline-none sm:p-10"
                     >
-                        {panel === "story" && reel ? (
+                        {panel === "share" && run ? (
+                            <>
+                                <Dialog.Title className="pr-10 font-display text-4xl leading-none sm:text-5xl">Share my run</Dialog.Title>
+                                <ShareRun run={run} button={button} primary={primary} />
+                            </>
+                        ) : panel === "story" && reel ? (
                             <>
                                 <Dialog.Title className="pr-10 font-display text-5xl leading-none sm:text-6xl">{reel.title}</Dialog.Title>
                                 <p className="mt-3 font-sans text-lg italic text-reel-bone/75">{reel.logline}</p>

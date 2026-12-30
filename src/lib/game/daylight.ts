@@ -61,6 +61,8 @@ export function daylight(hour: number) {
         foot: mix(a.foot, b.foot, k),
         sun: mix(a.sun, b.sun, k),
         rain: mix(a.rain, b.rain, k),
+        /** 1 in the dead of night */
+        dark: (from === "night" ? 1 - k : 0) + (to === "night" ? k : 0),
     }
 }
 

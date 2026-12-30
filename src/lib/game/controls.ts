@@ -11,10 +11,12 @@ export const GOAL =
     "You're Steev Thomas, and Manchester has lost its power. Cross the rooftops and switch the four cinemas back on. Each one shows a project."
 
 export const STEPS = [
-    "Two or three bugs guard each cinema, and they shoot first. Jump the low shots, duck the high ones, or slide under both. Three hits with your light beam fix a bug.",
+    "Bugs guard each cinema, and they shoot first. Jump the low shots, duck the high ones, or slide under both. Three hits with your light beam fix a bug on Easy, more on the harder settings.",
+    "The last roof belongs to Legacy Code. It glows low or high just before each shot. Dodge the lot and it wears itself out, and that's when your beam hurts it most.",
+    "Pick up tools on the way: TypeScript stops the next hit, AWS gives you a double jump, and React fires three beams at once. Moths come out at night.",
     "Once the bugs are gone, use the projector to light the screen and read the project's story. Every screen you light moves the day on: night, sunrise, midday, dusk.",
     "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
-    "Fall or lose all three lights and it's another take, from the same roof.",
+    "Fall or run out of lights and it's another take, from the same roof.",
 ]
 
 export type Device = "Keyboard" | "Touch" | "Gamepad"
@@ -46,4 +48,4 @@ export const CONTROLS: Record<Device, { does: string; keys: string[] }[]> = {
     ],
 }
 
-export const TIPS = "Hold jump to go higher. If you'd rather not fight, choose Just explore and the bugs stay away."
+export const TIPS = "Hold jump to go higher. If you'd rather not fight, set the bugs to Off. Easy, Normal and Hard each keep their own best time."

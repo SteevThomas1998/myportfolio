@@ -135,12 +135,14 @@ export const allProjects: Project[] = [
         features: [
             "A playable home page, with everything also written out beneath it",
             "Bugs that shoot first: jump, duck or slide past their shots, and fix them with a light beam",
+            "A boss fight, three difficulty levels, power-ups named after my stack, and moths that only fly at night",
+            "Timed runs, with a picture of your time to share",
             "Custom canvas engine with fixed-step physics and saved progress",
             "Keyboard, mouse, touch and gamepad controls",
             "A day cycle that relights the whole city, linked to the site's day and night switch",
             "Rooftop doors that lead from the game to the site's pages and back",
             "An About page told as a level, from Kerala to Manchester",
-            "Ten trophies hidden around the site",
+            "Thirteen trophies hidden around the site",
             "⌘K command palette and a help panel with the controls and an AI assistant that knows my work",
             "Calmer version for visitors who prefer reduced motion",
             "Contact form with reCAPTCHA and Resend email"

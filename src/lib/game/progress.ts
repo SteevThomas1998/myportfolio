@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { MODES, type Level, type Mode } from "./combat"
 
 // Trophies and saved games, kept in this browser only.
 
@@ -14,6 +15,9 @@ export const trophies = {
     "location-scout": { name: "Location scout", how: "Visit the travel page" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
     debugger: { name: "Debugger", how: "Clear the bugs from all four cinemas" },
+    refactored: { name: "Refactored", how: "Beat Legacy Code" },
+    "night-shift": { name: "Night shift", how: "Fix a bug that only comes out at night" },
+    "hard-mode": { name: "Hard mode", how: "Light the whole city on Hard" },
     "old-school": { name: "Old school", how: "A secret. ↑ ↑ ↓ ↓ …" },
 } as const
 
@@ -32,6 +36,14 @@ export interface Progress {
     sound: boolean
     /** Whether the bugs are out. Off is "just explore" */
     bugs: boolean
+    /** How tough the bugs are, when they are out */
+    level: Level
+    /** Seconds into this run, or null if it began before runs were timed */
+    time: number | null
+    /** The easiest setting used during this run, which is the one its time counts for */
+    runMode: Mode
+    /** Fastest finish on each setting */
+    best: Partial<Record<Mode, number>>
     /** Slugs of cinemas cleared of bugs */
     cleared: string[]
 }
@@ -41,7 +53,7 @@ const LAYOUT = 2
 
 // The game's first working title. Renaming it would lose everyone's saved game.
 const KEY = "projectionist"
-const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, hour: null, sound: false, bugs: true, cleared: [] }
+const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
 
 let state: Progress = EMPTY
 let loaded = false
@@ -54,6 +66,7 @@ function load() {
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}")
         const list = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [])
+        const level = (v: unknown): Level => (v === "normal" || v === "hard" ? v : "easy")
         state = {
             trophies: list(saved.trophies).filter((id): id is TrophyId => id in trophies),
             lit: list(saved.lit),
@@ -63,6 +76,10 @@ function load() {
             hour: Number.isFinite(saved.hour) && saved.hour >= 0 && saved.hour < 24 ? saved.hour : null,
             sound: saved.layout === LAYOUT && saved.sound === true,
             bugs: saved.bugs !== false,
+            level: level(saved.level),
+            time: Number.isFinite(saved.time) ? saved.time : list(saved.lit).length ? null : 0,
+            runMode: MODES.includes(saved.runMode) ? saved.runMode : saved.bugs === false ? "off" : level(saved.level),
+            best: Object.fromEntries(MODES.flatMap((m) => (Number.isFinite(saved.best?.[m]) ? [[m, saved.best[m]]] : []))),
             cleared: list(saved.cleared),
         }
     } catch {
@@ -96,6 +113,9 @@ export function onUnlock(listener: (id: TrophyId) => void) {
     unlockListeners.add(listener)
     return () => void unlockListeners.delete(listener)
 }
+
+/** The setting being played: how tough the bugs are, or "off" */
+export const modeOf = (p: Progress): Mode => (p.bugs ? p.level : "off")
 
 const subscribe = (l: () => void) => {
     listeners.add(l)

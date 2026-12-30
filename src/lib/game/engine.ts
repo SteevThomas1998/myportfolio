@@ -1,6 +1,6 @@
-import { createCombat, MAX_HITS, type Bug, type CombatEvent } from "./combat"
+import { createCombat, LANE_Y, POWER_TIME, type Bug, type CombatEvent, type Level, type Power } from "./combat"
 import { crossing, daylight, later, START_HOUR, sweep, untilNext, type Sky } from "./daylight"
-import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PHONE_H, phone, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
+import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PHONE_H, phone, PROJECTOR_H, SCREEN_W, skills, START_X, TOOLS, toolSpots, WORLD_END, type Tool } from "./level"
 import { respawn, spawn, step, STEP, type Input } from "./physics"
 
 /** Artwork and the width it is drawn from: [path, desktop, phone]. No width means the file as it is. */
@@ -25,6 +25,8 @@ const LATER = {
     crawler: ["/cinema/game/crawler.webp"],
     flyer: ["/cinema/game/flyer.webp"],
     moves: ["/cinema/game/moves.webp"],
+    moth: ["/cinema/game/moth.webp"],
+    boss: ["/cinema/game/boss.webp"],
 } as const
 type Plate = keyof typeof FIRST | keyof typeof LATER
 export type Art = Partial<Record<Plate, HTMLImageElement>> & { shots: (HTMLImageElement | undefined)[] }
@@ -70,6 +72,7 @@ export type GameEvent =
     | { type: "near"; at: Spot | null }
     | { type: "door"; index: number }
     | { type: "phone" }
+    | { type: "tool"; name: Tool }
     | CombatEvent
 
 export interface Spot {
@@ -85,10 +88,13 @@ interface Options {
     x: number | null
     hour: number | null
     calm: boolean
-    bugs: boolean
+    /** How tough the bugs are, or null for none */
+    level: Level | null
+    /** Seconds already on the clock for this run */
+    elapsed: number
     onEvent: (e: GameEvent) => void
     /** After each frame: how far the camera has moved, in screen pixels */
-    onFrame?: (left: number) => void
+    onFrame?: (left: number, elapsed: number) => void
 }
 
 // Sprite sheet: 16 run frames, then the standing pose
@@ -98,7 +104,10 @@ const IDLE = 16
 const AIR = 12
 const HERO_H = 168
 const PHONE_W = (PHONE_H * 260) / 672
-const BUG = { crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 } }
+const BUG = { crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 }, moth: { w: 165, h: 151 }, boss: { w: 470, h: 315 } }
+/** Seconds before a used tool comes back */
+const TOOL_REST = 25
+const POWER_COLOUR: Record<Power, string> = { shield: "#7cc4ff", air: "#ffc04d", beam: "#6ff0e0" }
 
 const SCREEN_H = (SCREEN_W * 942) / 900
 const DOOR_H = (DOOR_W * 555) / 620
@@ -107,7 +116,7 @@ const PANEL = { x: 0.03, y: 0.047, w: 0.94, h: 0.51 }
 /** Countdown leader before the picture appears */
 const LEADER = 1.5
 
-export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save }: Options) {
+export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save }: Options) {
     const ctx = canvas.getContext("2d")!
     // The site's own faces, under the names the page gave them
     const face = (name: string) => getComputedStyle(document.body).getPropertyValue(name) || "monospace"
@@ -120,9 +129,12 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
     const player = spawn(save.x ?? START_X)
     const pops: { x: number; y: number; text: string; age: number }[] = []
     const sparks: { x: number; y: number; vx: number; vy: number; age: number; size: number }[] = []
-    const fight = createCombat(bugs, (i) => litFor[i] !== null)
+    const fight = createCombat(level, (i) => litFor[i] !== null)
     const rain = Array.from({ length: calm ? 0 : 130 }, () => ({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.6 }))
 
+    // Tools to pick up, and how long until each is back
+    const tools = toolSpots.map((t) => ({ ...t, rest: 0 }))
+    let elapsed = save.elapsed
     let near: Spot | null = null
     let finale = litFor.every((t) => t !== null) ? -1 : 0
     let power = litFor.filter((t) => t !== null).length / cinemas.length
@@ -155,20 +167,24 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         if (near.kind === "phone") return onEvent({ type: "phone" })
         if (litFor[near.index] !== null || fight.guarding(near.index)) return
         litFor[near.index] = 0
-        fight.hits = MAX_HITS
+        fight.hits = fight.maxHits
         onEvent({ type: "lit", index: near.index })
     }
 
     function onFight(e: CombatEvent) {
         if (e.type === "fixed") {
-            const y = e.bug.y - (e.bug.kind === "crawler" ? 40 : 0)
-            pops.push({ x: e.bug.x, y: y + 40, text: `${e.bug.name}: fixed`, age: 0 })
-            for (let i = 0; i < (calm ? 6 : 18); i++) {
+            const big = e.bug.kind === "boss"
+            const y = e.bug.y - (big ? 150 : e.bug.kind === "crawler" ? 40 : 0)
+            pops.push({ x: e.bug.x, y: y + 40, text: big ? "Legacy Code: refactored" : `${e.bug.name}: fixed`, age: 0 })
+            if (big) shake = calm ? 0 : 0.7
+            for (let i = 0; i < (calm ? 6 : big ? 70 : 18); i++) {
                 const a = Math.random() * Math.PI * 2
-                const v = 120 + Math.random() * 320
-                sparks.push({ x: e.bug.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, age: 0, size: 5 + Math.random() * 10 })
+                const v = (120 + Math.random() * 320) * (big ? 2 : 1)
+                sparks.push({ x: e.bug.x + (big ? (Math.random() - 0.5) * 300 : 0), y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, age: 0, size: 5 + Math.random() * 10 })
             }
         } else if (e.type === "hit" || e.type === "down") shake = calm ? 0 : 0.3
+        else if (e.type === "roar") shake = calm ? 0 : 0.6
+        else if (e.type === "shielded") pops.push({ x: player.x, y: player.y - 60, text: "TypeScript caught that", age: 0 })
         if (e.type === "down") {
             // A retake starts from the near end of the roof
             Object.assign(player, spawn(player.roof.x + 120))
@@ -192,7 +208,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         while (acc >= STEP) {
             acc -= STEP
             const e = step(player, input)
-            fight.step(STEP, player, input.fire, onFight)
+            fight.step(STEP, player, input.fire, sky.dark, onFight)
             if (!e) continue
             if (e === "fall") {
                 respawn(player)
@@ -208,6 +224,17 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
             pops.push({ x: s.x, y: s.y, text: s.name, age: 0 })
             onEvent({ type: "skill", name: s.name })
         }
+        for (const t of tools) {
+            t.rest = Math.max(0, t.rest - dt)
+            if (t.rest || !fight.level || Math.abs(t.x - player.x) > 58 || Math.abs(t.y - (player.y - 80)) > 105) continue
+            const { power, does } = TOOLS[t.tool]
+            t.rest = TOOL_REST
+            fight.give(power)
+            pops.push({ x: t.x, y: t.y, text: `${t.tool}: ${does}`, age: 0 })
+            onEvent({ type: "tool", name: t.tool })
+        }
+        // The clock runs until the last screen is lit
+        if (running && litFor.some((l) => l === null)) elapsed += dt
         for (const p of pops) p.age += dt
         for (const p of sparks) {
             p.age += dt
@@ -252,14 +279,16 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
 
         // On narrow views, pull back in a fight so every bug firing is in view...
         const across = (baseView() * canvas.width) / canvas.height
-        const fighting = across < 900 && fight.bugs.some((b) => b.awake)
-        fight.sight = Math.min(800, Math.max(across, 900) / 2 + 190)
+        const boss = fight.boss?.bug.awake ? fight.boss.bug : null
+        const room = boss ? 1120 : 900
+        const fighting = across < room && fight.bugs.some((b) => b.awake)
+        fight.sight = Math.min(800, Math.max(across, room) / 2 + 190)
         // ...and at a lit screen, to frame the whole picture
         const framed = near?.kind === "cinema" && litFor[near.index] !== null ? cinemas[near.index] : null
         const span = SCREEN_W + 330
-        const wide = framed ? Math.max(1, span / across) : fighting ? 900 / across : 1
+        const wide = framed ? Math.max(1, span / across) : fighting ? room / across : 1
         cam.zoom += (wide - cam.zoom) * Math.min(1, dt * 3)
-        const lead = framed && wide > 1 ? framed.screenX + SCREEN_W + 24 - span / 2 : fighting ? player.x + player.facing * 190 : player.x + player.vx * 0.28
+        const lead = framed && wide > 1 ? framed.screenX + SCREEN_W + 24 - span / 2 : boss ? Math.min(player.x + 400, (player.x + boss.x) / 2) : fighting ? player.x + player.facing * 190 : player.x + player.vx * 0.28
         cam.x += (lead - cam.x) * Math.min(1, dt * (framed && wide > 1 ? 3 : 5))
         const floor = player.grounded ? player.y : Math.min(player.y + 120, player.roof.y)
         cam.y += (floor - cam.y) * Math.min(1, dt * 3.2)
@@ -484,42 +513,145 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         const img = art[b.kind]
         if (!img) return
         const { w, h } = BUG[b.kind]
-        const walk = b.kind === "crawler" && !b.awake && !calm ? Math.abs(Math.sin(b.age * 9)) * 3 : 0
-        const top = b.kind === "crawler" ? b.y - h + 4 - walk : b.y - h * 0.62
-        const charge = b.charge / 0.55
+        const boss = b.kind === "boss" ? fight.boss : null
+        const flies = b.kind === "flyer" || b.kind === "moth"
+        const walk = calm ? 0 : b.kind === "crawler" && !b.awake ? Math.abs(Math.sin(b.age * 9)) * 3 : boss?.mode === "stalk" ? Math.abs(Math.sin(b.age * 8)) * 7 : 0
+        // Worn out, Legacy Code slumps
+        const slump = boss?.mode === "open" ? 14 : 0
+        const top = flies ? b.y - h * 0.62 : b.roofY - h + 4 - walk + slump
+        const charge = boss ? (boss.mode === "tell" ? 1 : 0) : b.charge / 0.55
         ctx.save()
+        // Moths fade in as night falls; so do the bugs Legacy Code calls in
+        ctx.globalAlpha = b.kind === "moth" ? Math.min(1, b.age / 1.2) * Math.min(1, Math.max(0, (sky.dark - 0.3) / 0.3)) : Math.min(1, b.age / 0.4)
+        if (boss) {
+            ctx.fillStyle = "rgba(0,0,0,0.45)"
+            ctx.beginPath()
+            ctx.ellipse(b.x, b.roofY + 3, w * 0.46, 11, 0, 0, Math.PI * 2)
+            ctx.fill()
+        }
         ctx.translate(b.x, 0)
         ctx.scale(b.dir === 1 ? -1 : 1, 1)
         // The picture tears like bad signal when hit, and a little as it charges
-        const tear = calm ? 0 : b.hurt > 0 ? 16 : charge * 5 + (Math.sin(b.age * 23) > 0.96 ? 8 : 0)
+        const tear = calm ? 0 : b.hurt > 0 ? (boss ? 7 : 16) : boss?.mode === "roar" ? 10 : charge * 5 + (Math.sin(b.age * 23) > 0.96 ? 8 : 0)
         const strips = tear ? 7 : 1
         for (let i = 0; i < strips; i++) {
             const sy = (img.naturalHeight / strips) * i
             const shift = tear * Math.sin(i * 12.9 + Math.floor(time * 24) * 4.1)
             ctx.drawImage(img, 0, sy, img.naturalWidth, img.naturalHeight / strips, -w / 2 + shift, top + (h / strips) * i, w, h / strips + 0.5)
         }
-        const eye = b.kind === "crawler" ? { x: -w * 0.35, y: top + h * 0.42 } : { x: -w * 0.31, y: top + h * 0.66 }
-        const size = 26 + charge * 60
-        const glow = ctx.createRadialGradient(eye.x, eye.y, 2, eye.x, eye.y, size)
-        glow.addColorStop(0, `rgba(210,250,255,${0.35 + charge * 0.6})`)
-        glow.addColorStop(1, "rgba(120,220,255,0)")
+        const eye = boss ? { x: -w * 0.385, y: top + h * 0.555 } : b.kind === "crawler" ? { x: -w * 0.35, y: top + h * 0.42 } : b.kind === "moth" ? { x: -w * 0.23, y: top + h * 0.62 } : { x: -w * 0.31, y: top + h * 0.66 }
+        const lights = (x: number, y: number, size: number, rgb: string, alpha: number) => {
+            const glow = ctx.createRadialGradient(x, y, 2, x, y, size)
+            glow.addColorStop(0, `rgba(${rgb},${alpha})`)
+            glow.addColorStop(1, `rgba(${rgb},0)`)
+            ctx.fillStyle = glow
+            ctx.fillRect(x - size, y - size, size * 2, size * 2)
+        }
         ctx.globalCompositeOperation = "lighter"
-        ctx.fillStyle = glow
-        ctx.fillRect(eye.x - size, eye.y - size, size * 2, size * 2)
+        const rgb = boss ? (boss.mode === "open" ? "255,190,110" : "255,90,70") : b.kind === "moth" ? "205,120,255" : "190,245,255"
+        lights(eye.x, eye.y, boss ? 70 + charge * 60 : 26 + charge * 60, rgb, 0.35 + charge * 0.6)
+        // Before each shot it glows at the height the shot will come
+        if (boss && (boss.mode === "tell" || boss.mode === "attack") && boss.lanes[0]) lights(-w * 0.42, b.roofY - LANE_Y[boss.lanes[0]], 90, "255,70,60", 0.85)
         ctx.restore()
         if (!b.awake) return
-        ctx.font = `18px ${pixel}`
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
+        if (boss) {
+            const label = boss.mode === "open" ? "Legacy Code: exposed" : b.name
+            ctx.font = `26px ${sign}`
+            const wide = Math.max(330, ctx.measureText(label).width + 30)
+            ctx.fillStyle = "rgba(7,8,12,0.82)"
+            ctx.fillRect(b.x - wide / 2, top - 78, wide, 62)
+            ctx.fillStyle = boss.mode === "open" ? "#ffc27d" : "#ffd9d2"
+            ctx.fillText(label, b.x, top - 58)
+            ctx.fillStyle = "rgba(255,255,255,0.2)"
+            ctx.fillRect(b.x - 150, top - 36, 300, 10)
+            ctx.fillStyle = boss.mode === "open" ? "#ff8a3d" : "#ff5a46"
+            ctx.fillRect(b.x - 150, top - 36, 300 * Math.max(0, b.hp / b.maxHp), 10)
+            return
+        }
+        ctx.font = `18px ${pixel}`
         const tag = ctx.measureText(b.name).width + 18
         ctx.fillStyle = "rgba(7,8,12,0.78)"
         ctx.fillRect(b.x - tag / 2, top - 38, tag, 26)
-        ctx.fillStyle = "#c9f4ff"
+        const colour = b.kind === "moth" ? "#e6c2ff" : "#c9f4ff"
+        ctx.fillStyle = colour
         ctx.fillText(b.name, b.x, top - 24)
-        for (let i = 0; i < 3; i++) {
-            ctx.fillStyle = i < b.hp ? "#c9f4ff" : "rgba(201,244,255,0.22)"
-            ctx.fillRect(b.x - 21 + i * 15, top - 9, 12, 3)
+        const pips = Math.ceil(b.maxHp)
+        for (let i = 0; i < pips; i++) {
+            ctx.globalAlpha = i < b.hp ? 1 : 0.22
+            ctx.fillRect(b.x - (pips * 14 - 3) / 2 + i * 14, top - 9, 11, 3)
         }
+        ctx.globalAlpha = 1
+    }
+
+    /** What a tool does, as a small pixel sign */
+    function drawToolSign(power: Power, x: number, y: number, size: number) {
+        const colour = POWER_COLOUR[power]
+        const u = size / 14
+        const dot = (cx: number, cy: number, w = 1, h = 1) => ctx.fillRect(x + (cx - 7) * u, y + (cy - 7) * u, w * u + 0.3, h * u + 0.3)
+        ctx.fillStyle = "rgba(7,8,12,0.88)"
+        ctx.fillRect(x - size / 2, y - size / 2, size, size)
+        ctx.fillStyle = colour
+        dot(0, -1, 14, 1); dot(0, 14, 14, 1); dot(-1, 0, 1, 14); dot(14, 0, 1, 14)
+        if (power === "shield") {
+            dot(3, 3, 8, 5); dot(4, 8, 6, 2); dot(5, 10, 4, 1); dot(6, 11, 2, 1)
+        } else if (power === "air") {
+            dot(6, 2, 2, 1); dot(5, 3, 4, 1); dot(4, 4, 6, 1); dot(6, 7, 2, 1); dot(5, 8, 4, 1); dot(4, 9, 6, 1); dot(3, 11, 8, 1)
+        } else {
+            dot(3, 6, 8, 2); dot(3, 4, 2, 1); dot(5, 3, 3, 1); dot(8, 2, 3, 1); dot(3, 9, 2, 1); dot(5, 10, 3, 1); dot(8, 11, 3, 1)
+        }
+    }
+
+    function drawTools() {
+        if (!fight.level) return
+        for (const t of tools) {
+            if (t.rest) continue
+            const { power } = TOOLS[t.tool]
+            const y = t.y + (calm ? 0 : Math.sin(time * 2.6 + t.x) * 6)
+            const halo = ctx.createRadialGradient(t.x, y, 8, t.x, y, 70)
+            halo.addColorStop(0, POWER_COLOUR[power] + "66")
+            halo.addColorStop(1, POWER_COLOUR[power] + "00")
+            ctx.fillStyle = halo
+            ctx.fillRect(t.x - 70, y - 70, 140, 140)
+            drawToolSign(power, t.x, y, 44)
+            ctx.font = `14px ${pixel}`
+            ctx.textAlign = "center"
+            ctx.textBaseline = "middle"
+            const w = ctx.measureText(t.tool).width + 12
+            ctx.fillStyle = "rgba(7,8,12,0.78)"
+            ctx.fillRect(t.x - w / 2, y - 52, w, 20)
+            ctx.fillStyle = POWER_COLOUR[power]
+            ctx.fillText(t.tool, t.x, y - 41)
+        }
+    }
+
+    /** A shield around him, and what time is left on the others over his head */
+    function drawPowers() {
+        const { shield, beam, air } = fight.power
+        const tall = player.slide > 0 || player.ducking ? 78 : 168
+        if (shield) {
+            ctx.save()
+            ctx.strokeStyle = POWER_COLOUR.shield
+            ctx.fillStyle = POWER_COLOUR.shield + "1f"
+            ctx.lineWidth = 4
+            ctx.globalAlpha = calm ? 0.8 : 0.7 + Math.sin(time * 5) * 0.2
+            ctx.beginPath()
+            ctx.ellipse(player.x, player.y - tall / 2, tall < 100 ? 118 : 66, tall / 2 + 14, 0, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.stroke()
+            ctx.restore()
+        }
+        const on = ([["beam", beam], ["air", air]] as const).filter(([, left]) => left > 0)
+        on.forEach(([power, left], i) => {
+            const x = player.x + (i - (on.length - 1) / 2) * 46
+            const y = player.y - tall - 40
+            drawToolSign(power, x, y, 28)
+            ctx.fillStyle = "rgba(7,8,12,0.7)"
+            ctx.fillRect(x - 17, y + 20, 34, 6)
+            ctx.fillStyle = POWER_COLOUR[power]
+            ctx.fillRect(x - 16, y + 21, (32 * left) / POWER_TIME[power], 4)
+        })
     }
 
     function drawShots() {
@@ -530,7 +662,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
                 const hero = s.from === "hero"
                 const a = Math.atan2(s.vy, s.vx)
                 ctx.globalAlpha = sky.sun * (hero ? 0.9 : 0.75)
-                ctx.strokeStyle = hero ? "#ff7a1c" : "#0b2a3a"
+                ctx.strokeStyle = hero ? "#ff7a1c" : s.heavy ? "#4a0f0a" : "#0b2a3a"
                 ctx.lineCap = "round"
                 ctx.lineWidth = hero ? 13 : 40
                 ctx.beginPath()
@@ -560,11 +692,12 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
                 ctx.globalAlpha = 1
             } else {
                 const halo = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 34)
-                halo.addColorStop(0, "rgba(170,240,255,0.75)")
-                halo.addColorStop(1, "rgba(120,220,255,0)")
+                // Red static is too strong to burn away
+                halo.addColorStop(0, s.heavy ? "rgba(255,120,90,0.85)" : "rgba(170,240,255,0.75)")
+                halo.addColorStop(1, s.heavy ? "rgba(255,60,40,0)" : "rgba(120,220,255,0)")
                 ctx.fillStyle = halo
                 ctx.fillRect(s.x - 34, s.y - 34, 68, 68)
-                ctx.fillStyle = "#eafcff"
+                ctx.fillStyle = s.heavy ? "#ffe6de" : "#eafcff"
                 for (let i = 0; i < 9; i++) {
                     const k = i * 7.3 + (calm ? 0 : Math.floor(time * 30))
                     ctx.fillRect(s.x + Math.sin(k * 3.1) * 15 - 3, s.y + Math.cos(k * 5.7) * 15 - 3, 6, 4)
@@ -580,7 +713,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
 
     function drawHero() {
         // The grace at the start of a roof is quiet; only a hit makes him flicker
-        const hurtFor = fight.hits < MAX_HITS ? fight.grace : 0
+        const hurtFor = fight.hits < fight.maxHits ? fight.grace : 0
         const moving = Math.abs(player.vx) > 40
         const frame = !player.grounded ? AIR : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
         if (!art.hero) return
@@ -730,8 +863,10 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
             ctx.restore()
         }
 
-        for (const b of fight.bugs) if (seen(b.x, 0, 200)) drawBug(b)
+        drawTools()
+        for (const b of fight.bugs) if (seen(b.x, 0, 300)) drawBug(b)
         drawHero()
+        drawPowers()
         drawShots()
 
         ctx.textAlign = "center"
@@ -758,7 +893,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
             ctx.lineTo(x - 4 * r.z, y + 34 * r.z)
             ctx.stroke()
         }
-        onFrame?.((left * canvas.clientWidth) / vw)
+        onFrame?.((left * canvas.clientWidth) / vw, elapsed)
     }
 
     function resize() {
@@ -783,11 +918,23 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
     return {
         input,
         interact,
+        /** The state of the bugs, for tests and the console */
+        fight,
         guarding: fight.guarding,
         get hits() {
             return fight.hits
         },
-        setBugs: fight.set,
+        get maxHits() {
+            return fight.maxHits
+        },
+        /** Whether Legacy Code still stands */
+        get boss() {
+            return !!fight.boss
+        },
+        setLevel: fight.set,
+        get elapsed() {
+            return elapsed
+        },
         player,
         /** Position to save: the last safe footing */
         get checkpoint() {

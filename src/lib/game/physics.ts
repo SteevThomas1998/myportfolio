@@ -46,10 +46,13 @@ export interface Player {
     /** Down was pressed and hasn't been used yet, so it can be pressed just before landing */
     slideReady: boolean
     downHeld: boolean
+    /** Extra jumps allowed in the air, and those left */
+    air: number
+    airLeft: number
 }
 
 /** How tall he is to a shot: a slide goes under everything, a duck under the high ones */
-export const heightOf = (p: Player) => (p.slide > 0 ? 44 : p.ducking ? 60 : 150)
+export const heightOf = (p: Player) => (p.slide > 0 ? 38 : p.ducking ? 50 : 150)
 
 export function roofAt(x: number): Building {
     return buildings.find((b) => x >= b.x && x <= b.x + b.w) ?? buildings[0]
@@ -61,7 +64,7 @@ export function spawn(x: number): Player {
     return {
         x: inset, y: roof.y, vx: 0, vy: 0, facing: 1, grounded: true, roof,
         distance: 0, coyote: 0, buffer: 0, jumpHeld: false,
-        ducking: false, slide: 0, slideRest: 0, slideReady: false, downHeld: false,
+        ducking: false, slide: 0, slideRest: 0, slideReady: false, downHeld: false, air: 0, airLeft: 0,
     }
 }
 
@@ -102,6 +105,13 @@ export function step(p: Player, input: Input, dt = STEP): "jump" | "land" | "fal
     p.buffer = input.jump && !p.jumpHeld ? BUFFER : Math.max(0, p.buffer - dt)
     p.coyote = p.grounded ? COYOTE : Math.max(0, p.coyote - dt)
     p.jumpHeld = input.jump
+    if (p.grounded) p.airLeft = p.air
+    if (p.buffer > 0 && p.coyote <= 0 && Math.min(p.air, p.airLeft) > 0) {
+        p.vy = -JUMP * 0.95
+        p.airLeft--
+        p.buffer = 0
+        event = "jump"
+    }
     if (p.buffer > 0 && p.coyote > 0) {
         p.vy = -JUMP
         p.vx = Math.max(-RUN, Math.min(RUN, p.vx))

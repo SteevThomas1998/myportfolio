@@ -87,6 +87,36 @@ export const guards: { cinema: number; kind: BugKind; at: number; name: string }
     { cinema: 3, kind: "flyer", at: 1220, name: "works on my machine" },
 ]
 
+/** The last cinema's guard. It calls that roof's other bugs in as it weakens. */
+export const BOSS = { cinema: 3, name: "Legacy Code", at: 1200 }
+
+/** Moths only come out at night, over the roofs between the cinemas */
+export const moths = [
+    { name: "3am deploy", roof: 2, at: 620 },
+    { name: "timezone bug", roof: 4, at: 640 },
+    { name: "cron job", roof: 6, at: 780 },
+    { name: "on-call alert", roof: 7, at: 520 },
+].map(({ name, roof, at }) => ({ name, x: buildings[roof].x + at, y: buildings[roof].y }))
+
+/** Tools to pick up. Each comes back a while after it is used. */
+export type Tool = "TypeScript" | "AWS" | "React"
+export const TOOLS: Record<Tool, { power: "shield" | "air" | "beam"; does: string }> = {
+    TypeScript: { power: "shield", does: "stops the next hit" },
+    AWS: { power: "air", does: "elastic double jump" },
+    React: { power: "beam", does: "three beams at once" },
+}
+export const toolSpots: { tool: Tool; x: number; y: number }[] = (
+    [
+        ["TypeScript", 1, 170],
+        ["AWS", 2, 200],
+        ["React", 4, 780],
+        ["TypeScript", 5, 180],
+        ["AWS", 6, 190],
+        ["React", 7, 190],
+        ["TypeScript", 8, 260],
+    ] as const
+).map(([tool, roof, at]) => ({ tool, x: buildings[roof].x + at, y: buildings[roof].y - 80 }))
+
 /** Rooftop doors to the site's pages, and the way back up from each of them. */
 export const DOOR_W = 330
 export const doors = [

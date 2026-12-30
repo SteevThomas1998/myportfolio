@@ -64,6 +64,12 @@ export function createSound() {
         wake() {
             if (on && ctx && ctx.state !== "running") void ctx.resume()
         },
+        roar: () => {
+            tone(95, 42, 1, 0.2, "sawtooth")
+            tone(140, 55, 0.9, 0.12, "square", 0.08)
+        },
+        tool: () => [523, 784, 1047].forEach((f, i) => tone(f, f, 0.14, 0.06, "square", i * 0.07)),
+        shielded: () => tone(880, 440, 0.25, 0.08, "triangle"),
         door: () => {
             tone(140, 90, 0.18, 0.09, "triangle")
             tone(90, 55, 0.3, 0.12, "sine", 0.2)
