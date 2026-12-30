@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import dynamic from "next/dynamic"
 import { ExperienceTimeline } from "@/components/experience-timeline"
 import { SceneHeader, SectionTitle } from "@/components/cinema/scene-header"
-import { ChapterScene, type Chapter } from "@/components/cinema/chapter-scene"
+import { StoryLevel } from "@/components/cinema/story-level"
 
 const CVDownloadButton = dynamic(() => import("@/components/cv-download-button").then((mod) => mod.CVDownloadButton), {
     ssr: false,
@@ -13,33 +13,6 @@ export const metadata: Metadata = {
     title: "About — Steev Thomas",
     description: "From Kerala to Dublin to Manchester: the story so far of full stack developer Steev Thomas.",
 }
-
-const chapters: Chapter[] = [
-    {
-        number: "01",
-        place: "Kerala & Kanyakumari, India",
-        years: "2016 – 2024",
-        heading: "Where the code started.",
-        body: "A BE in Computer Science Engineering, then twelve-plus WordPress sites shipped on schedule at Winsoft Solutions in Kochi. Then two years remote for Stride Real Estate in Dallas, keeping Angular and React apps above 99.5% uptime across three time zones.",
-        image: "/cinema/about/kerala.webp",
-    },
-    {
-        number: "02",
-        place: "Dublin, Ireland",
-        years: "2024 – 2025",
-        heading: "Back to school, still shipping.",
-        body: "An MSc in Computing Science at Griffith College Dublin, alongside e-commerce work for Ledivano Italia, including a WordPress-to-Shopify migration in under six weeks with zero downtime.",
-        image: "/cinema/about/study.webp",
-    },
-    {
-        number: "03",
-        place: "Manchester, United Kingdom",
-        years: "2026 →",
-        heading: "The current scene.",
-        body: "AI & Web Developer at NutreeLife Ltd, building intelligent tools and AI-driven features into a food-tech platform.",
-        image: "/cinema/about/arrival.webp",
-    },
-]
 
 const education = [
     { years: "2024 – 2025", title: "MSc in Computing Science", detail: "Griffith College, Dublin · Second Class Honours" },
@@ -97,34 +70,18 @@ export default function AboutPage() {
     return (
         <div className="overflow-x-clip">
             <SceneHeader
-                kicker="Biography · Three chapters and counting"
+                kicker="Biography · Four stops and counting"
                 title={
                     <>
                         The <span className="italic">story</span> so far
                     </>
                 }
                 lede="MSc Computing graduate and full stack developer with four-plus years building and maintaining production web applications across JavaScript frameworks, WordPress and cloud infrastructure. Currently AI & Web Developer at NutreeLife Ltd. Strong on Git workflows, agile collaboration and clean, maintainable code."
-                aside={
-                    <figure className="w-44 sm:w-56 lg:w-60 xl:w-72">
-                        <div className="bg-[rgb(var(--reel-film))] p-2">
-                            <div
-                                role="img"
-                                aria-label="Portrait of Steev Thomas"
-                                className="plate-portrait aspect-[4/5] w-full bg-cover bg-center"
-                            />
-                        </div>
-                        <figcaption className="mt-3 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/45">
-                            Steev Thomas as himself
-                        </figcaption>
-                    </figure>
-                }
             >
                 <CVDownloadButton />
             </SceneHeader>
 
-            {chapters.map((c) => (
-                <ChapterScene key={c.number} chapter={c} />
-            ))}
+            <StoryLevel />
 
             <section className="px-4 pt-24 sm:px-[6vw]" aria-label="Work experience">
                 <SectionTitle label="Call sheet">Work experience</SectionTitle>

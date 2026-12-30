@@ -9,16 +9,14 @@ export function SceneHeader({
     title,
     lede,
     children,
-    aside,
 }: {
     kicker: ReactNode
     title: ReactNode
     lede?: ReactNode
     children?: ReactNode
-    aside?: ReactNode
 }) {
     return (
-        <header className="grid gap-10 px-4 pb-12 pt-16 sm:px-[6vw] md:pt-24 lg:grid-cols-[1fr_auto] lg:items-end">
+        <header className="px-4 pb-12 pt-16 sm:px-[6vw] md:pt-24">
             <div>
                 <motion.p
                     initial={{ opacity: 0, y: 10 }}
@@ -28,7 +26,7 @@ export function SceneHeader({
                 >
                     {kicker}
                 </motion.p>
-                <h1 className="mt-4 overflow-hidden pb-[0.06em] font-display text-[clamp(3.25rem,10vw,9rem)] leading-[0.9] text-reel-bone">
+                <h1 className="-mb-[0.16em] mt-4 overflow-hidden pb-[0.22em] font-display text-[clamp(3.25rem,10vw,9rem)] leading-[0.9] text-reel-bone">
                     <motion.span
                         className="block"
                         initial={{ y: "100%" }}
@@ -59,7 +57,6 @@ export function SceneHeader({
                     </motion.div>
                 )}
             </div>
-            {aside}
         </header>
     )
 }

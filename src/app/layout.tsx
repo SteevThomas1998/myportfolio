@@ -3,6 +3,9 @@ import { Inter, Bodoni_Moda, Newsreader, JetBrains_Mono } from "next/font/google
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
+import { GameLayer } from "@/components/game/game-layer";
+import { RooftopReturn } from "@/components/game/rooftop-return";
+import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const display = Bodoni_Moda({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-display" });
@@ -46,7 +49,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body
         className={cn(
-          "min-h-screen bg-background font-sans antialiased",
+          "min-h-screen bg-reel-page font-sans antialiased",
           inter.variable,
           display.variable,
           serif.variable,
@@ -62,11 +65,14 @@ export default function RootLayout({
             <div className="film-grain" aria-hidden />
             <Header />
             <main className="flex-1">{children}</main>
+            <RooftopReturn />
             <Footer />
             <ChatBot />
             <CommandPalette />
+            <GameLayer />
           </div>
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );

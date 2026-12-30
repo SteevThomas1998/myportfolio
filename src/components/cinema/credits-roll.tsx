@@ -1,7 +1,8 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState } from "react"
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from "framer-motion"
+import { unlock } from "@/lib/game/progress"
 
 const credits: { role: string; names: string[] }[] = [
     { role: "Written, directed & developed by", names: ["Steev Thomas"] },
@@ -37,6 +38,11 @@ export function CreditsRoll() {
         return () => window.removeEventListener("resize", measure)
     }, [])
 
+    const finSeen = useInView(finRef, { amount: 0.9 })
+    useEffect(() => {
+        if (finSeen) unlock("stayed-for-credits")
+    }, [finSeen])
+
     const y = useTransform(p, [0, 0.88, 1], [dist.from, dist.to, dist.to])
 
     return (
@@ -45,19 +51,6 @@ export function CreditsRoll() {
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-gradient-to-b from-reel-ink to-transparent" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-t from-reel-ink to-transparent" />
                 <motion.div ref={listRef} style={reduce ? undefined : { y }} className="mx-auto max-w-2xl space-y-14 px-4 text-center">
-                    {/* Starring: a Higgsfield film still of Steev, dusk or daybreak with the theme */}
-                    <figure className="mx-auto w-56 sm:w-72">
-                        <div className="relative bg-[rgb(var(--reel-film))] p-2 shadow-[0_40px_100px_-30px_rgb(var(--reel-sodium)/0.35)] sm:p-3">
-                            <div
-                                role="img"
-                                aria-label="Portrait of Steev Thomas in a black tuxedo on a Manchester rooftop"
-                                className="plate-portrait aspect-[4/5] w-full bg-cover bg-center"
-                            />
-                        </div>
-                        <figcaption className="mt-4 font-mono text-[10px] uppercase tracking-[0.35em] text-reel-bone/45">
-                            Starring Steev Thomas as himself
-                        </figcaption>
-                    </figure>
                     {credits.map((c, i) => (
                         <div key={c.role}>
                             <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-bone/45 sm:text-xs">{c.role}</p>

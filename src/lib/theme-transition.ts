@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom"
+import { unlock } from "@/lib/game/progress"
 
 type Theme = "light" | "dark"
 
@@ -30,6 +31,8 @@ export async function switchTheme(next: Theme, setTheme: (theme: string) => void
     const root = document.documentElement
     const current: Theme = root.classList.contains("dark") ? "dark" : "light"
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    if (next !== current) unlock("day-for-night")
 
     // A hidden tab renders no frames, so a view transition there would stall.
     if (next === current || reduce || !document.startViewTransition || document.visibilityState !== "visible") {
