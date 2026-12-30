@@ -1,7 +1,6 @@
 "use client"
 
 import type { KeyboardEvent } from "react"
-import { openGame } from "@/lib/game/progress"
 
 const item =
     "group flex min-h-10 items-center gap-3 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone/85 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium sm:text-xs"
@@ -24,7 +23,7 @@ export function TitleMenu() {
 
     return (
         <nav aria-label="Main menu" onKeyDown={onKeyDown} className="-ml-6 grid shrink-0 grid-cols-2 gap-x-6 sm:ml-0 sm:grid-cols-1">
-            <button type="button" onClick={() => openGame()} className={item}>{cursor}Play the scene</button>
+            <button type="button" onClick={() => window.scrollTo(0, 0)} className={item}>{cursor}Play the scene</button>
             <a href="#work" className={item}>{cursor}Select a reel</a>
             <a href="#credits" className={item}>{cursor}Roll credits</a>
             <a href="#contact" className={item}>{cursor}Get in touch</a>

@@ -5,15 +5,15 @@ import { useSyncExternalStore } from "react"
 // Trophies and Projectionist save data, kept in this browser only.
 
 export const trophies = {
-    "opening-night": { name: "Opening night", how: "Start The Projectionist" },
+    "opening-night": { name: "Opening night", how: "Set off across the rooftops" },
     "now-showing": { name: "Now showing", how: "Light your first rooftop screen" },
     "full-house": { name: "Full house", how: "Light all four screens" },
-    "one-take": { name: "One take", how: "Light all four without falling once" },
+    "one-take": { name: "One take", how: "Light all four without a retake" },
     "full-stack": { name: "Full stack", how: "Collect every skill reel" },
     "day-for-night": { name: "Day for night", how: "Change the time of day" },
     "location-scout": { name: "Location scout", how: "Visit the travel page" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
-    "stayed-for-credits": { name: "Stayed for the credits", how: "Watch the home page credits to the end" },
+    debugger: { name: "Debugger", how: "Clear the bugs from all four cinemas" },
     "old-school": { name: "Old school", how: "A secret. ↑ ↑ ↓ ↓ …" },
 } as const
 
@@ -28,10 +28,17 @@ export interface Progress {
     takes: number
     x: number | null
     sound: boolean
+    /** Whether the bugs are out. Off is "just explore" */
+    bugs: boolean
+    /** Slugs of cinemas cleared of bugs */
+    cleared: string[]
 }
 
+/** Raised when the rooftops move, so an old position isn't mistaken for a new one */
+const LAYOUT = 2
+
 const KEY = "projectionist"
-const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, sound: true }
+const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, sound: false, bugs: true, cleared: [] }
 
 let state: Progress = EMPTY
 let loaded = false
@@ -49,8 +56,10 @@ function load() {
             lit: list(saved.lit),
             skills: list(saved.skills),
             takes: Number.isFinite(saved.takes) ? saved.takes : 1,
-            x: Number.isFinite(saved.x) ? saved.x : null,
-            sound: saved.sound !== false,
+            x: saved.layout === LAYOUT && Number.isFinite(saved.x) ? saved.x : null,
+            sound: saved.layout === LAYOUT && saved.sound === true,
+            bugs: saved.bugs !== false,
+            cleared: list(saved.cleared),
         }
     } catch {
         // Unreadable or blocked storage: start fresh
@@ -66,7 +75,7 @@ export function setProgress(patch: Partial<Progress>) {
     load()
     state = { ...state, ...patch }
     try {
-        localStorage.setItem(KEY, JSON.stringify(state))
+        localStorage.setItem(KEY, JSON.stringify({ ...state, layout: LAYOUT }))
     } catch {
         // Private mode: progress lasts for this visit
     }
@@ -91,16 +100,4 @@ const subscribe = (l: () => void) => {
 
 export function useProgress() {
     return useSyncExternalStore(subscribe, getProgress, () => EMPTY)
-}
-
-// Opening the game from anywhere: hero menu, home section, command palette,
-// the walking projectionist, and the rooftop doors
-const OPEN = "projectionist:open"
-/** With `x`, skips the title screen and starts there, such as at a rooftop door */
-export const openGame = (x?: number) => window.dispatchEvent(new CustomEvent(OPEN, { detail: x }))
-export function onOpenGame(listener: (x?: number) => void) {
-    // An event sent without a detail carries null, not undefined
-    const handle = (e: Event) => listener((e as CustomEvent<number | null>).detail ?? undefined)
-    window.addEventListener(OPEN, handle)
-    return () => window.removeEventListener(OPEN, handle)
 }

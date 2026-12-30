@@ -26,36 +26,32 @@ const projects = [
     },
     {
         ...portfolio,
-        url: 'http://localhost:3000/play',
+        url: 'http://localhost:3000',
         output: 'public/images/projects/portfolio-game.webp',
-        // Pick up a saved game beside the first lit screen
-        save: { lit: ['macromade-shopify-theme'], skills: ['React'], trophies: ['opening-night', 'now-showing'], x: 764, sound: false },
+        // Pick up a saved game beside the second cinema, mid-fight
+        save: { layout: 2, lit: ['macromade-shopify-theme'], skills: ['React', 'Next.js', 'TypeScript'], trophies: ['opening-night', 'now-showing'], takes: 1, x: 4960, sound: false, bugs: true, cleared: [] },
         prepare: async (page) => {
-            const press = (label) =>
-                page.waitForFunction(
-                    (text) => {
-                        const button = [...document.querySelectorAll('button')].filter((b) => b.innerText.toLowerCase().includes(text)).pop()
-                        if (!button || button.disabled) return false
-                        button.click()
-                        return true
-                    },
-                    {},
-                    label
-                )
-            await press('continue')
-            await page.waitForSelector('[role=dialog]')
-            await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog] button')].some((b) => /continue/i.test(b.innerText) && !b.disabled))
-            await press('continue')
-            await wait(3000)
+            await page.waitForFunction(() => {
+                const button = [...document.querySelectorAll('button')].find((b) => /carry on/i.test(b.innerText))
+                button?.click()
+                return !!button
+            })
+            await wait(1300)
+            await page.keyboard.down('f')
+            await wait(420)
         },
     },
     {
         ...portfolio,
-        url: 'http://localhost:3000',
-        output: 'public/images/projects/portfolio-reels.webp',
+        url: 'http://localhost:3000/about',
+        output: 'public/images/projects/portfolio-about.webp',
+        // Dublin, two thirds of the way through the level
         prepare: async (page) => {
-            await page.evaluate(() => document.querySelector('#work').scrollIntoView())
-            await wait(2500)
+            await page.evaluate(() => {
+                const level = document.querySelector('[data-level]')
+                window.scrollTo(0, level.offsetTop + (level.offsetHeight - window.innerHeight) * 0.68)
+            })
+            await wait(4000)
         },
     },
 ]

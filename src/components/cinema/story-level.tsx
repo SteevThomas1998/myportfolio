@@ -1,10 +1,10 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { useInView } from "framer-motion"
 import { ChapterScene } from "@/components/cinema/chapter-scene"
-import { openGame } from "@/lib/game/progress"
 import { stops } from "@/lib/story"
 import { cn } from "@/lib/utils"
 
@@ -162,13 +162,12 @@ export function StoryLevel() {
                                 <h2 className="mt-3 font-display text-[clamp(2.25rem,5.5vw,5rem)] leading-[0.95]">{stop.heading}</h2>
                                 <p className="mt-4 max-w-xl font-serif text-base leading-relaxed text-reel-bone/85 sm:text-xl">{stop.body}</p>
                                 {i === stops.length - 1 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => openGame()}
-                                        className="mt-5 min-h-11 border border-reel-sodium bg-reel-ink/50 px-5 font-mono text-xs uppercase tracking-[0.18em] text-reel-sodium outline-none hover:bg-reel-sodium hover:text-reel-ink focus-visible:bg-reel-sodium focus-visible:text-reel-ink"
+                                    <Link
+                                        href="/?roof=about"
+                                        className="mt-5 inline-flex min-h-11 items-center border border-reel-sodium bg-reel-ink/50 px-5 font-mono text-xs uppercase tracking-[0.18em] text-reel-sodium outline-none hover:bg-reel-sodium hover:text-reel-ink focus-visible:bg-reel-sodium focus-visible:text-reel-ink"
                                     >
                                         Carry on across the rooftops
-                                    </button>
+                                    </Link>
                                 )}
                             </article>
                         ))}

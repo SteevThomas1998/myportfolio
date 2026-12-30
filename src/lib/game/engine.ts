@@ -1,20 +1,31 @@
-import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
+import { createCombat, MAX_HITS, type Bug, type CombatEvent } from "./combat"
+import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PHONE_H, phone, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
 import { respawn, spawn, step, STEP, type Input } from "./physics"
 
-const ART = {
-    blackout: "/cinema/game/blackout.webp",
-    lit: "/cinema/hero-plate.webp",
-    mid: "/cinema/game/mid.webp",
-    mill: "/cinema/game/mill.webp",
-    warehouse: "/cinema/game/warehouse.webp",
-    narrow: "/cinema/game/narrow.webp",
-    screen: "/cinema/game/screen.webp",
-    projector: "/cinema/game/projector.webp",
-    door: "/cinema/game/door.webp",
-    reel: "/cinema/game/reel.webp",
-    hero: "/cinema/game/projectionist.webp",
-}
-type Art = Record<keyof typeof ART, HTMLImageElement> & { shots: HTMLImageElement[] }
+/** Artwork and the width it is drawn from: [path, desktop, phone]. No width means the file as it is. */
+const FIRST = {
+    blackout: ["/cinema/game/blackout.webp", 1920, 1080],
+    mid: ["/cinema/game/mid.webp", 1920, 1080],
+    mill: ["/cinema/game/mill.webp", 1920, 1080],
+    hero: ["/cinema/game/projectionist.webp"],
+    reel: ["/cinema/game/reel.webp"],
+} as const
+const LATER = {
+    lit: ["/cinema/hero-plate.webp", 1920, 1080],
+    warehouse: ["/cinema/game/warehouse.webp", 1200, 828],
+    narrow: ["/cinema/game/narrow.webp", 1080, 828],
+    screen: ["/cinema/game/screen.webp", 1080, 828],
+    projector: ["/cinema/game/projector.webp"],
+    door: ["/cinema/game/door.webp"],
+    phone: ["/cinema/game/phone.webp"],
+    crawler: ["/cinema/game/crawler.webp"],
+    flyer: ["/cinema/game/flyer.webp"],
+} as const
+type Plate = keyof typeof FIRST | keyof typeof LATER
+export type Art = Partial<Record<Plate, HTMLImageElement>> & { shots: (HTMLImageElement | undefined)[] }
+
+/** The site's own image resizer: smaller files, and smaller still on phones */
+const sized = (path: string, width?: number) => (width ? `/_next/image?url=${encodeURIComponent(path)}&w=${width}&q=75` : path)
 
 const image = (src: string) =>
     new Promise<HTMLImageElement>((resolve, reject) => {
@@ -24,13 +35,26 @@ const image = (src: string) =>
         img.src = src
     })
 
-export async function loadArt(): Promise<Art> {
-    const keys = Object.keys(ART) as (keyof typeof ART)[]
-    const [plates, shots] = await Promise.all([
-        Promise.all(keys.map((k) => image(ART[k]))),
-        Promise.all(cinemas.map((c) => image(c.reel.image))),
-    ])
-    return { ...(Object.fromEntries(keys.map((k, i) => [k, plates[i]])) as Record<keyof typeof ART, HTMLImageElement>), shots }
+/**
+ * Loads what the opening roof needs, then everything further along in the
+ * background. Anything still on its way is left undrawn until it arrives.
+ */
+export async function loadArt(small: boolean): Promise<Art> {
+    const art: Art = { shots: [] }
+    const fetchAll = (set: Partial<Record<Plate, readonly [string, number?, number?]>>) =>
+        Promise.all(
+            Object.entries(set).map(async ([key, [path, wide, narrow]]) => {
+                art[key as Plate] = await image(sized(path, small ? narrow : wide))
+            })
+        )
+    await fetchAll(FIRST)
+    const later = async () => {
+        await fetchAll(LATER)
+        await Promise.all(cinemas.map(async (c, i) => { art.shots[i] = await image(sized(c.reel.image, small ? 828 : 1200)) }))
+    }
+    // One more try covers a dropped connection
+    void later().catch(() => later().catch(() => {}))
+    return art
 }
 
 export type GameEvent =
@@ -40,9 +64,11 @@ export type GameEvent =
     /** What the player is standing at, if anything */
     | { type: "near"; at: Spot | null }
     | { type: "door"; index: number }
+    | { type: "phone" }
+    | CombatEvent
 
 export interface Spot {
-    kind: "cinema" | "door"
+    kind: "cinema" | "door" | "phone"
     index: number
 }
 
@@ -53,7 +79,10 @@ interface Options {
     skills: string[]
     x: number | null
     calm: boolean
+    bugs: boolean
     onEvent: (e: GameEvent) => void
+    /** After each frame: how far the camera has moved, in screen pixels */
+    onFrame?: (left: number) => void
 }
 
 // Sprite sheet: 16 run frames, then the standing pose
@@ -62,6 +91,8 @@ const RUN_FRAMES = 16
 const IDLE = 16
 const AIR = 12
 const HERO_H = 168
+const PHONE_W = (PHONE_H * 260) / 672
+const BUG = { crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 } }
 
 const SCREEN_H = (SCREEN_W * 942) / 900
 const DOOR_H = (DOOR_W * 555) / 620
@@ -70,14 +101,16 @@ const PANEL = { x: 0.03, y: 0.047, w: 0.94, h: 0.51 }
 /** Countdown leader before the picture appears */
 const LEADER = 1.5
 
-export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
+export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save }: Options) {
     const ctx = canvas.getContext("2d")!
-    const input: Input = { left: false, right: false, jump: false }
+    const input: Input & { fire: boolean } = { left: false, right: false, jump: false, fire: false }
     const got = new Set(save.skills)
     // Seconds since each screen was lit; saved ones start fully on
     const litFor: (number | null)[] = cinemas.map((c) => (save.lit.includes(c.reel.slug) ? 99 : null))
     const player = spawn(save.x ?? START_X)
     const pops: { x: number; y: number; text: string; age: number }[] = []
+    const sparks: { x: number; y: number; vx: number; vy: number; age: number; size: number }[] = []
+    const fight = createCombat(bugs, (i) => litFor[i] !== null)
     const rain = Array.from({ length: calm ? 0 : 130 }, () => ({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.6 }))
 
     let near: Spot | null = null
@@ -96,9 +129,29 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
     function interact() {
         if (!near) return
         if (near.kind === "door") return onEvent({ type: "door", index: near.index })
-        if (litFor[near.index] !== null) return
+        if (near.kind === "phone") return onEvent({ type: "phone" })
+        if (litFor[near.index] !== null || fight.guarding(near.index)) return
         litFor[near.index] = 0
+        fight.hits = MAX_HITS
         onEvent({ type: "lit", index: near.index })
+    }
+
+    function onFight(e: CombatEvent) {
+        if (e.type === "fixed") {
+            const y = e.bug.y - (e.bug.kind === "crawler" ? 40 : 0)
+            pops.push({ x: e.bug.x, y: y + 40, text: `${e.bug.name}: fixed`, age: 0 })
+            for (let i = 0; i < (calm ? 6 : 18); i++) {
+                const a = Math.random() * Math.PI * 2
+                const v = 120 + Math.random() * 320
+                sparks.push({ x: e.bug.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, age: 0, size: 5 + Math.random() * 10 })
+            }
+        } else if (e.type === "hit" || e.type === "down") shake = calm ? 0 : 0.3
+        if (e.type === "down") {
+            // A retake starts from the near end of the roof
+            Object.assign(player, spawn(player.roof.x + 120))
+            fight.reset()
+        }
+        onEvent(e)
     }
 
     function tick(dt: number) {
@@ -107,9 +160,11 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         while (acc >= STEP) {
             acc -= STEP
             const e = step(player, input)
+            fight.step(STEP, player, input.fire, onFight)
             if (!e) continue
             if (e === "fall") {
                 respawn(player)
+                fight.reset()
                 shake = calm ? 0 : 0.35
             }
             onEvent({ type: e })
@@ -122,12 +177,20 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             onEvent({ type: "skill", name: s.name })
         }
         for (const p of pops) p.age += dt
+        for (const p of sparks) {
+            p.age += dt
+            p.x += p.vx * dt
+            p.y += p.vy * dt
+            p.vy += 900 * dt
+        }
+        while (sparks.length && sparks[0].age > 0.7) sparks.shift()
         if (pops.length && pops[0].age > 1.6) pops.shift()
 
         const cinema = cinemas.findIndex((c) => Math.abs(player.x - c.projectorX - 40) < 130 && Math.abs(player.y - c.y) < 160)
         const door = doors.findIndex((d) => Math.abs(player.x - d.x) < 95 && Math.abs(player.y - d.y) < 160)
-        const kind = cinema !== -1 ? "cinema" : door !== -1 ? "door" : null
-        const index = kind === "cinema" ? cinema : door
+        const ringing = Math.abs(player.x - phone.x) < 90 && Math.abs(player.y - phone.y) < 160
+        const kind = cinema !== -1 ? "cinema" : door !== -1 ? "door" : ringing ? "phone" : null
+        const index = kind === "cinema" ? cinema : kind === "door" ? door : 0
         if (kind !== (near?.kind ?? null) || (near && index !== near.index)) {
             near = kind && { kind, index }
             onEvent({ type: "near", at: near })
@@ -147,18 +210,23 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         }
         shake = Math.max(0, shake - dt)
 
-        // On narrow views, pull back at a lit screen to frame the whole picture
+        // On narrow views, pull back in a fight so every bug firing is in view...
+        const across = (baseView() * canvas.width) / canvas.height
+        const fighting = across < 900 && fight.bugs.some((b) => b.awake)
+        fight.sight = Math.min(800, Math.max(across, 900) / 2 + 190)
+        // ...and at a lit screen, to frame the whole picture
         const framed = near?.kind === "cinema" && litFor[near.index] !== null ? cinemas[near.index] : null
         const span = SCREEN_W + 330
-        const wide = framed ? Math.max(1, span / ((baseView() * canvas.width) / canvas.height)) : 1
+        const wide = framed ? Math.max(1, span / across) : fighting ? 900 / across : 1
         cam.zoom += (wide - cam.zoom) * Math.min(1, dt * 3)
-        const lead = framed && wide > 1 ? framed.screenX + SCREEN_W + 24 - span / 2 : player.x + player.vx * 0.28
+        const lead = framed && wide > 1 ? framed.screenX + SCREEN_W + 24 - span / 2 : fighting ? player.x + player.facing * 190 : player.x + player.vx * 0.28
         cam.x += (lead - cam.x) * Math.min(1, dt * (framed && wide > 1 ? 3 : 5))
         const floor = player.grounded ? player.y : Math.min(player.y + 120, player.roof.y)
         cam.y += (floor - cam.y) * Math.min(1, dt * 3.2)
     }
 
-    function cover(img: HTMLImageElement, w: number, h: number, pan: number) {
+    function cover(img: HTMLImageElement | undefined, w: number, h: number, pan: number) {
+        if (!img) return
         const s = Math.max((w * 1.06) / img.naturalWidth, h / img.naturalHeight)
         const iw = img.naturalWidth * s
         const ih = img.naturalHeight * s
@@ -166,6 +234,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
     }
 
     function drawScreen(i: number) {
+        if (!art.screen || !art.projector) return
         const c = cinemas[i]
         const t = litFor[i]
         const top = c.y - SCREEN_H + 4
@@ -194,11 +263,11 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             ctx.clip()
             if (showing) {
                 const shot = art.shots[i]
-                const s = Math.max(pw / shot.naturalWidth, ph / shot.naturalHeight)
+                const s = !shot ? 1 : Math.max(pw / shot.naturalWidth, ph / shot.naturalHeight)
                 const flicker = calm ? 1 : 0.95 + Math.sin(time * 47) * 0.02 + Math.sin(time * 13) * 0.02
                 ctx.fillStyle = "#fff"
                 ctx.fillRect(px, py, pw, ph)
-                ctx.drawImage(shot, px + (pw - shot.naturalWidth * s) / 2, py, shot.naturalWidth * s, shot.naturalHeight * s)
+                if (shot) ctx.drawImage(shot, px + (pw - shot.naturalWidth * s) / 2, py, shot.naturalWidth * s, shot.naturalHeight * s)
                 ctx.globalCompositeOperation = "multiply"
                 ctx.fillStyle = "rgb(255,232,205)"
                 ctx.fillRect(px, py, pw, ph)
@@ -260,7 +329,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
 
         ctx.drawImage(art.projector, c.projectorX - 73, c.y - PROJECTOR_H + 3, 146, PROJECTOR_H)
         // A lamp that says "come here" until it has been switched on
-        const pulse = t !== null ? 1 : calm ? 0.6 : 0.45 + Math.sin(time * 4) * 0.25
+        const pulse = t !== null ? 1 : fight.guarding(i) ? 0.12 : calm ? 0.6 : 0.45 + Math.sin(time * 4) * 0.25
         const spot = ctx.createRadialGradient(lens.x, lens.y, 2, lens.x, lens.y, t !== null ? 90 : 46)
         spot.addColorStop(0, `rgba(255,226,180,${pulse})`)
         spot.addColorStop(1, "rgba(255,138,61,0)")
@@ -271,6 +340,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
     }
 
     function drawDoor(i: number) {
+        if (!art.door) return
         const d = doors[i]
         const left = d.x - DOOR_W / 2
         const top = d.y - DOOR_H + 3
@@ -296,9 +366,114 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         ctx.fillText(d.label.toUpperCase(), d.x, top + DOOR_H * 0.272)
     }
 
+    function drawPhone() {
+        if (!art.phone) return
+        const here = near?.kind === "phone"
+        ctx.drawImage(art.phone, phone.x - PHONE_W / 2, phone.y - PHONE_H + 3, PHONE_W, PHONE_H)
+        const y = phone.y - PHONE_H * 0.5
+        const glow = ctx.createRadialGradient(phone.x, y, 10, phone.x, y, 190)
+        glow.addColorStop(0, `rgba(255,190,110,${here ? 0.42 : 0.26})`)
+        glow.addColorStop(1, "rgba(255,138,61,0)")
+        ctx.globalCompositeOperation = "lighter"
+        ctx.fillStyle = glow
+        ctx.fillRect(phone.x - 190, y - 190, 380, 380)
+        ctx.globalCompositeOperation = "source-over"
+        ctx.fillStyle = "#3a1512"
+        ctx.font = `700 11px "JetBrains Mono", ui-monospace, monospace`
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.fillText("CONTACT", phone.x, phone.y - PHONE_H * 0.822)
+    }
+
+    function drawBug(b: Bug) {
+        const img = art[b.kind]
+        if (!img) return
+        const { w, h } = BUG[b.kind]
+        const walk = b.kind === "crawler" && !b.awake && !calm ? Math.abs(Math.sin(b.age * 9)) * 3 : 0
+        const top = b.kind === "crawler" ? b.y - h + 4 - walk : b.y - h * 0.62
+        const charge = b.charge / 0.55
+        ctx.save()
+        ctx.translate(b.x, 0)
+        ctx.scale(b.dir === 1 ? -1 : 1, 1)
+        // The picture tears like bad signal when hit, and a little as it charges
+        const tear = calm ? 0 : b.hurt > 0 ? 16 : charge * 5 + (Math.sin(b.age * 23) > 0.96 ? 8 : 0)
+        const strips = tear ? 7 : 1
+        for (let i = 0; i < strips; i++) {
+            const sy = (img.naturalHeight / strips) * i
+            const shift = tear * Math.sin(i * 12.9 + Math.floor(time * 24) * 4.1)
+            ctx.drawImage(img, 0, sy, img.naturalWidth, img.naturalHeight / strips, -w / 2 + shift, top + (h / strips) * i, w, h / strips + 0.5)
+        }
+        const eye = b.kind === "crawler" ? { x: -w * 0.35, y: top + h * 0.42 } : { x: -w * 0.31, y: top + h * 0.66 }
+        const size = 26 + charge * 60
+        const glow = ctx.createRadialGradient(eye.x, eye.y, 2, eye.x, eye.y, size)
+        glow.addColorStop(0, `rgba(210,250,255,${0.35 + charge * 0.6})`)
+        glow.addColorStop(1, "rgba(120,220,255,0)")
+        ctx.globalCompositeOperation = "lighter"
+        ctx.fillStyle = glow
+        ctx.fillRect(eye.x - size, eye.y - size, size * 2, size * 2)
+        ctx.restore()
+        if (!b.awake) return
+        ctx.font = `600 17px "JetBrains Mono", ui-monospace, monospace`
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        const tag = ctx.measureText(b.name).width + 18
+        ctx.fillStyle = "rgba(7,8,12,0.78)"
+        ctx.fillRect(b.x - tag / 2, top - 38, tag, 26)
+        ctx.fillStyle = "#c9f4ff"
+        ctx.fillText(b.name, b.x, top - 24)
+        for (let i = 0; i < 3; i++) {
+            ctx.fillStyle = i < b.hp ? "#c9f4ff" : "rgba(201,244,255,0.22)"
+            ctx.fillRect(b.x - 21 + i * 15, top - 9, 12, 3)
+        }
+    }
+
+    function drawShots() {
+        ctx.save()
+        ctx.globalCompositeOperation = "lighter"
+        for (const s of fight.shots) {
+            if (s.from === "hero") {
+                const a = Math.atan2(s.vy, s.vx)
+                const tail = { x: s.x - Math.cos(a) * 78, y: s.y - Math.sin(a) * 78 }
+                const light = ctx.createLinearGradient(tail.x, tail.y, s.x, s.y)
+                light.addColorStop(0, "rgba(255,170,90,0)")
+                light.addColorStop(1, "rgba(255,240,214,1)")
+                ctx.lineCap = "round"
+                for (const [width, alpha] of [[16, 0.3], [6, 1]]) {
+                    ctx.globalAlpha = alpha
+                    ctx.strokeStyle = light
+                    ctx.lineWidth = width
+                    ctx.beginPath()
+                    ctx.moveTo(tail.x, tail.y)
+                    ctx.lineTo(s.x, s.y)
+                    ctx.stroke()
+                }
+                ctx.globalAlpha = 1
+            } else {
+                const halo = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 34)
+                halo.addColorStop(0, "rgba(170,240,255,0.75)")
+                halo.addColorStop(1, "rgba(120,220,255,0)")
+                ctx.fillStyle = halo
+                ctx.fillRect(s.x - 34, s.y - 34, 68, 68)
+                ctx.fillStyle = "#eafcff"
+                for (let i = 0; i < 9; i++) {
+                    const k = i * 7.3 + (calm ? 0 : Math.floor(time * 30))
+                    ctx.fillRect(s.x + Math.sin(k * 3.1) * 15 - 3, s.y + Math.cos(k * 5.7) * 15 - 3, 6, 4)
+                }
+            }
+        }
+        for (const p of sparks) {
+            ctx.fillStyle = `rgba(190,245,255,${1 - p.age / 0.7})`
+            ctx.fillRect(p.x, p.y, p.size, p.size * 0.6)
+        }
+        ctx.restore()
+    }
+
     function drawHero() {
+        // The grace at the start of a roof is quiet; only a hit makes him flicker
+        const hurtFor = fight.hits < MAX_HITS ? fight.grace : 0
         const moving = Math.abs(player.vx) > 40
         const frame = !player.grounded ? AIR : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
+        if (!art.hero) return
         const h = HERO_H
         const w = (h * CELL.w) / CELL.h
         const height = Math.max(0, player.roof.y - player.y)
@@ -309,14 +484,17 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             ctx.fill()
         }
         ctx.save()
+        // Just been hit: he flickers while nothing can touch him
+        if (hurtFor > 0) ctx.globalAlpha = calm ? 0.65 : Math.sin(time * 34) > 0 ? 0.9 : 0.35
         ctx.translate(player.x, player.y + 3)
         ctx.scale(player.facing, 1)
         if (!player.grounded) ctx.rotate(Math.max(-0.12, Math.min(0.14, player.vy / 7000)))
         else if (!moving && !calm) ctx.scale(1, 1 + Math.sin(time * 2.4) * 0.006)
         ctx.drawImage(
             art.hero,
-            (frame % CELL.cols) * CELL.w, Math.floor(frame / CELL.cols) * CELL.h, CELL.w, CELL.h,
-            -w / 2, -h, w, h
+            // Skips the top few pixels, where the row above can bleed in
+            (frame % CELL.cols) * CELL.w, Math.floor(frame / CELL.cols) * CELL.h + 4, CELL.w, CELL.h - 4,
+            -w / 2, -h + 2, w, h - 2
         )
         ctx.restore()
     }
@@ -345,7 +523,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         const mh = (mw * 521) / 2000
         const my = view * 0.5 - topY * 0.12
         const off = left * 0.3
-        for (let i = Math.floor(off / mw); i * mw - off < vw; i++) {
+        for (let i = Math.floor(off / mw); art.mid && i * mw - off < vw; i++) {
             ctx.save()
             ctx.translate(i * mw - off + (i % 2 ? mw : 0), my)
             ctx.scale(i % 2 ? -1 : 1, 1)
@@ -369,7 +547,12 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         for (const b of buildings) {
             if (!seen(b.x, b.w)) continue
             const h = b.w * FACADE_RATIO[b.art]
-            ctx.drawImage(art[b.art], b.x, b.y, b.w, h)
+            const facade = art[b.art]
+            if (facade) ctx.drawImage(facade, b.x, b.y, b.w, h)
+            else {
+                ctx.fillStyle = "#1a1514"
+                ctx.fillRect(b.x, b.y, b.w, h)
+            }
             // Windows sit in the dark until the power comes back
             ctx.fillStyle = `rgba(5,8,16,${0.62 - power * 0.5})`
             ctx.fillRect(b.x, b.y, b.w, h)
@@ -390,8 +573,10 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             if (seen(d.x, 0, DOOR_W)) drawDoor(i)
         })
 
+        if (seen(phone.x, 0, 300)) drawPhone()
+
         for (const k of skills) {
-            if (got.has(k.name) || !seen(k.x, 0, 80)) continue
+            if (!art.reel || got.has(k.name) || !seen(k.x, 0, 80)) continue
             const bob = calm ? 0 : Math.sin(time * 2.2 + k.x) * 7
             const halo = ctx.createRadialGradient(k.x, k.y + bob, 6, k.x, k.y + bob, 72)
             halo.addColorStop(0, "rgba(255,170,90,0.45)")
@@ -405,7 +590,9 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             ctx.restore()
         }
 
+        for (const b of fight.bugs) if (seen(b.x, 0, 200)) drawBug(b)
         drawHero()
+        drawShots()
 
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
@@ -431,6 +618,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             ctx.lineTo(x - 4 * r.z, y + 34 * r.z)
             ctx.stroke()
         }
+        onFrame?.((left * canvas.clientWidth) / vw)
     }
 
     function resize() {
@@ -455,6 +643,11 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
     return {
         input,
         interact,
+        guarding: fight.guarding,
+        get hits() {
+            return fight.hits
+        },
+        setBugs: fight.set,
         player,
         /** Position to save: the last safe footing */
         get checkpoint() {
@@ -467,7 +660,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         },
         pause() {
             cancelAnimationFrame(raf)
-            input.left = input.right = input.jump = false
+            input.left = input.right = input.jump = input.fire = false
         },
         destroy() {
             cancelAnimationFrame(raf)

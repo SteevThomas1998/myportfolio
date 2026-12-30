@@ -1,28 +1,20 @@
 "use client"
 
-import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { Trophy } from "lucide-react"
 import { Walker } from "./walker"
-import { onOpenGame, onUnlock, trophies, unlock, type TrophyId } from "@/lib/game/progress"
-
-// The game and its engine only load once someone presses play
-const Projectionist = dynamic(() => import("./projectionist").then((m) => m.Projectionist), { ssr: false })
+import { onUnlock, trophies, unlock, type TrophyId } from "@/lib/game/progress"
 
 const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "KeyB", "KeyA"]
 
-/** Site-wide game layer: the playable scene, trophy pop-ups, and one old secret. */
+/** Site-wide game layer: the walking projectionist, trophy pop-ups, and one old secret. */
 export function GameLayer() {
     const pathname = usePathname()
-    // Where to start from: null is closed, no `x` is the title screen
-    const [open, setOpen] = useState<{ x?: number } | null>(null)
     const [queue, setQueue] = useState<TrophyId[]>([])
     const id = queue[0]
 
-    useEffect(() => onOpenGame((x) => setOpen({ x })), [])
-    const close = useCallback(() => setOpen(null), [])
     useEffect(() => onUnlock((id) => setQueue((q) => [...q, id])), [])
 
     useEffect(() => {
@@ -52,8 +44,7 @@ export function GameLayer() {
     return (
         <>
             <Walker />
-            {open && <Projectionist startAt={open.x} onClose={close} />}
-            <div className="pointer-events-none fixed left-4 top-20 z-[110] sm:left-8" role="status">
+            <div className="trophy-toast pointer-events-none fixed left-4 top-20 z-[110] sm:left-8" role="status">
                 <AnimatePresence mode="wait">
                     {id && (
                         <motion.div

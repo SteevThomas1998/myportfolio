@@ -70,6 +70,10 @@ export function createSound() {
         },
         jump: () => tone(190, 340, 0.16, 0.07, "triangle"),
         land: () => tone(110, 48, 0.12, 0.16),
+        beam: () => tone(1250, 520, 0.12, 0.035, "sawtooth"),
+        static: () => tone(170, 90, 0.16, 0.05, "square"),
+        hit: () => tone(300, 80, 0.25, 0.1, "square"),
+        fixed: () => [659, 988, 1319].forEach((f, i) => tone(f, f, 0.16, 0.05, "triangle", i * 0.06)),
         fall: () => tone(420, 70, 0.5, 0.08, "triangle"),
         skill: () => [784, 1175].forEach((f, i) => tone(f, f, 0.32, 0.07, "sine", i * 0.08)),
         /** Leader countdown: three pips, then the picture */

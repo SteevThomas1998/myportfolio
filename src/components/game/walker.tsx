@@ -1,10 +1,9 @@
 "use client"
 
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useReducedMotion } from "framer-motion"
 import { doorFor } from "@/lib/game/level"
-import { openGame } from "@/lib/game/progress"
 
 // Sprite sheet: 16 run frames then the standing pose, drawn at half size
 const CELL = { w: 66, h: 72, cols: 6 }
@@ -24,6 +23,7 @@ const EDGE = 8
  */
 export function Walker() {
     const pathname = usePathname()
+    const router = useRouter()
     const reduce = useReducedMotion()
     const root = useRef<HTMLDivElement>(null)
     const hero = useRef<HTMLButtonElement>(null)
@@ -49,11 +49,10 @@ export function Walker() {
             raf = 0
             const range = document.documentElement.scrollHeight - window.innerHeight
             const y = window.scrollY
-            // On the home page he waits for the title menu to clear
             // He steps aside where a scene has him running full size
             const level = document.querySelector("[data-level]")?.getBoundingClientRect()
             const starring = !!level?.height && level.top < window.innerHeight * 0.6 && level.bottom > window.innerHeight * 0.6
-            const visible = pathname !== "/play" && range > 400 && !starring && (pathname !== "/" || y > window.innerHeight * 0.4)
+            const visible = range > 400 && !starring
             setShown(visible)
             const progress = range > 0 ? Math.min(1, Math.max(0, y / range)) : 0
             // Windows light up to where he stands, then all of them at the end
@@ -112,7 +111,7 @@ export function Walker() {
                 tabIndex={shown ? 0 : -1}
                 aria-label={door ? `Play The Projectionist from the ${door.label} door` : "Play The Projectionist"}
                 title="Play The Projectionist"
-                onClick={() => openGame(door?.x)}
+                onClick={() => (pathname === "/" ? window.scrollTo({ top: 0, behavior: "smooth" }) : router.push(door ? `/?roof=${door.href.slice(1)}` : "/"))}
                 className="walker-hero"
             >
                 <span ref={sprite} aria-hidden className="walker-sprite" />
