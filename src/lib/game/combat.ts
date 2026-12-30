@@ -2,7 +2,7 @@
 // two at once from the same roof. His beam finds the nearest bug in front.
 
 import { cinemas, guards, type BugKind } from "./level"
-import type { Player } from "./physics"
+import { heightOf, type Player } from "./physics"
 
 export const MAX_HITS = 3
 /** They see further than his beam reaches, so they get the first shot */
@@ -100,8 +100,9 @@ export function createCombat(on: boolean, lit: (index: number) => boolean) {
                     b.charge = 0
                     b.cool = 1.3 + ((b.age * 7) % 0.7)
                     const from = { x: b.x + b.dir * 46, y: b.y - (b.kind === "flyer" ? 0 : 52) }
-                    // Crawlers fire along the roof, to be jumped. Flyers aim, to be dodged.
-                    const aim = b.kind === "flyer" ? Math.atan2(p.y - 80 - from.y, p.x - from.x) : b.dir === 1 ? 0 : Math.PI
+                    // Crawlers fire along the roof, to be jumped. Flyers aim at his middle, to be ducked once
+                    // fired. A slide goes under both.
+                    const aim = b.kind === "flyer" ? Math.atan2(p.y - (heightOf(p) < 150 ? 32 : 80) - from.y, p.x - from.x) : b.dir === 1 ? 0 : Math.PI
                     const speed = b.kind === "flyer" ? 330 : 400
                     fight.shots.push({ ...from, vx: Math.cos(aim) * speed, vy: Math.sin(aim) * speed, life: 2.6, from: "bug" })
                     emit({ type: "static" })
@@ -119,7 +120,7 @@ export function createCombat(on: boolean, lit: (index: number) => boolean) {
             if (firing && fight.cool === 0) {
                 const reach = Math.min(REACH, fight.sight - 70)
                 fight.cool = FIRE_GAP
-                const from = { x: p.x + p.facing * 40, y: p.y - 100 }
+                const from = { x: p.x + p.facing * 40, y: p.y - (heightOf(p) < 150 ? 48 : 100) }
                 let target: Bug | null = null
                 for (const b of fight.bugs) {
                     const ahead = (b.x - p.x) * p.facing
@@ -150,7 +151,7 @@ export function createCombat(on: boolean, lit: (index: number) => boolean) {
                     fight.bugs = fight.bugs.filter((o) => o !== b)
                     emit({ type: "fixed", bug: b })
                     if (!fight.guarding(b.cinema)) emit({ type: "cleared", index: b.cinema })
-                } else if (Math.abs(s.x - p.x) < 30 && s.y > p.y - 150 && s.y < p.y && fight.grace === 0) {
+                } else if (Math.abs(s.x - p.x) < 30 && s.y > p.y - heightOf(p) && s.y < p.y && fight.grace === 0) {
                     s.life = 0
                     hurt(p, Math.sign(s.vx) || 1, emit)
                 }

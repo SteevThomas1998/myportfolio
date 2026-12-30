@@ -69,6 +69,7 @@ export function createSound() {
             tone(90, 55, 0.3, 0.12, "sine", 0.2)
         },
         jump: () => tone(190, 340, 0.16, 0.07, "triangle"),
+        slide: () => tone(240, 85, 0.28, 0.06, "sawtooth"),
         land: () => tone(110, 48, 0.12, 0.16),
         beam: () => tone(1250, 520, 0.12, 0.035, "sawtooth"),
         static: () => tone(170, 90, 0.16, 0.05, "square"),

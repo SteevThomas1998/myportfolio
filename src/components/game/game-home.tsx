@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import * as Dialog from "@radix-ui/react-dialog"
 import { useReducedMotion } from "framer-motion"
 import { useTheme } from "next-themes"
-import { ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX, X } from "lucide-react"
 import { Key } from "@/components/game/key"
 import { MAX_HITS } from "@/lib/game/combat"
 import { createGame, loadArt, type Art, type Game, type GameEvent, type Spot } from "@/lib/game/engine"
@@ -19,18 +19,19 @@ import { cn } from "@/lib/utils"
 
 /** ready: standing on the first roof under his name, waiting for a key */
 type Phase = "ready" | "playing" | "paused" | "finale"
-type Control = "left" | "right" | "jump" | "fire"
-const CONTROLS = ["left", "right", "jump", "fire"] as const
+type Control = "left" | "right" | "jump" | "down" | "fire"
+const CONTROLS = ["left", "right", "jump", "down", "fire"] as const
 
 const KEYS: Record<string, Control> = {
     ArrowLeft: "left", KeyA: "left",
     ArrowRight: "right", KeyD: "right",
     ArrowUp: "jump", KeyW: "jump", Space: "jump",
+    ArrowDown: "down", KeyS: "down",
     KeyF: "fire", KeyJ: "fire",
 }
 
 /** Keys the game doesn't use that would scroll the page. They work again once paused. */
-const SCROLL_KEYS = ["ArrowDown", "PageDown", "PageUp", "Home", "End"]
+const SCROLL_KEYS = ["PageDown", "PageUp", "Home", "End"]
 
 const mono = "font-pixel text-xs uppercase tracking-[0.02em]"
 const button =
@@ -95,6 +96,7 @@ export function GameHome() {
         switch (e.type) {
             case "jump": s?.jump(); break
             case "land": s?.land(); break
+            case "slide": s?.slide(); break
             case "beam": s?.beam(); break
             case "static": s?.static(); break
             case "near":
@@ -259,7 +261,8 @@ export function GameHome() {
             const now = phaseNow.current
             if (e.code === "Escape" && !e.repeat) return now === "playing" ? pause() : now === "paused" ? start() : undefined
             if (now === "finale") return
-            const control = KEYS[e.code]
+            // Down only ducks once he's moving about; before that it scrolls the page as usual
+            const control = KEYS[e.code] === "down" && now !== "playing" ? undefined : KEYS[e.code]
             // Space still presses whatever button or link has focus
             if (control && !(e.code === "Space" && on.closest?.("a, button"))) {
                 e.preventDefault()
@@ -320,6 +323,7 @@ export function GameHome() {
                 set("left", x < -0.35 || on[14])
                 set("right", x > 0.35 || on[15])
                 set("jump", on[0])
+                set("down", (pad.axes[1] ?? 0) > 0.5 || on[13])
                 set("fire", on[2] || on[7])
                 sync()
                 if (pressed(1) || pressed(3)) game.current?.interact()
@@ -387,7 +391,7 @@ export function GameHome() {
     const reel = near?.kind === "cinema" ? cinemas[near.index].reel : null
     const nearLit = !!reel && progress.lit.includes(reel.slug)
     const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : "Switch on the projector"
-    const pad = "pointer-events-auto flex pixel-btn h-16 w-16 touch-none items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
+    const pad = "pointer-events-auto flex pixel-btn h-[min(3.5rem,15.5vw)] w-[min(3.5rem,15.5vw)] touch-none sm:h-16 sm:w-16 items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
 
     const musicSwitch = (
@@ -440,21 +444,22 @@ export function GameHome() {
 
             {/* Opening shot */}
             {phase === "ready" && (
-                <div className="absolute inset-x-4 bottom-28 flex flex-col gap-4 sm:inset-x-[5vw] sm:bottom-8 sm:pr-48 lg:flex-row lg:items-end lg:justify-between lg:gap-12 [@media(pointer:fine)]:bottom-8 short:!bottom-3 short:!px-40">
-                    <p className="max-w-lg font-sans text-base leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
+                <div className="absolute inset-x-4 bottom-28 flex flex-col gap-4 sm:inset-x-[5vw] sm:bottom-8 sm:pr-48 xl:flex-row xl:items-end xl:justify-between xl:gap-12 [@media(pointer:fine)]:bottom-8 short:!bottom-3 short:!px-40">
+                    <p className="max-w-lg font-sans text-base lg:max-xl:max-w-3xl leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
                         Full stack developer in Manchester.{" "}
                         <span className="hidden sm:inline">Four years shipping production web apps. The city&apos;s lost its power, and four</span>
                         <span className="sm:hidden">Four</span> cinemas up here show what I&apos;ve built.{" "}
                         <button type="button" onClick={howToPlay} className="hidden min-h-11 underline decoration-reel-sodium decoration-2 underline-offset-4 [@media(pointer:coarse)]:inline">How to play</button>
                     </p>
-                    <div className="flex flex-col gap-3 lg:items-end">
+                    <div className="flex flex-col gap-3 xl:items-end">
                         <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 font-sans text-base [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] [@media(pointer:fine)]:flex short:!hidden">
                             <span className="flex items-center gap-2.5"><Key>←</Key><Key>→</Key> run</span>
                             <span className="flex items-center gap-2.5"><Key>Space</Key> jump</span>
+                            <span className="flex items-center gap-2.5"><Key>↓</Key> duck</span>
                             <span className="flex items-center gap-2.5"><Key>F</Key> light beam</span>
                             <span className="flex items-center gap-2.5"><Key>E</Key> use</span>
                         </div>
-                        <div className="flex flex-wrap gap-4 lg:justify-end">
+                        <div className="flex flex-wrap gap-4 xl:justify-end">
                             {status === "error" && <button type="button" onClick={load} className={cn(button, primary)}>The film jammed. Try again</button>}
                             <button type="button" onClick={() => show("work")} className={cn(button, "max-sm:px-4", status !== "error" && primary)}>Skip to the work</button>
                             {savedFurtherOn && status === "ready" && (
@@ -552,12 +557,13 @@ export function GameHome() {
             {/* Touch controls */}
             {(phase === "playing" || phase === "ready") && status === "ready" && (
                 <div className="pointer-events-none absolute inset-x-4 bottom-6 hidden justify-between [@media(pointer:coarse)]:flex">
-                    <div className="flex gap-4">
+                    <div className="flex gap-3 sm:gap-4">
                         <button type="button" aria-label="Run left" className={pad} {...touch("left")}><ArrowLeft /></button>
                         <button type="button" aria-label="Run right" className={pad} {...touch("right")}><ArrowRight /></button>
                     </div>
-                    <div className="flex gap-4">
+                    <div className="flex gap-3 sm:gap-4">
                         {progress.bugs && <button type="button" aria-label="Fire the light beam" className={cn(pad, "text-reel-sodium")} {...touch("fire")}><Sun /></button>}
+                        <button type="button" aria-label="Duck or slide" className={pad} {...touch("down")}><ArrowDown /></button>
                         <button type="button" aria-label="Jump" className={cn(pad, "pixel-hot")} {...touch("jump")}><ArrowUp /></button>
                     </div>
                 </div>

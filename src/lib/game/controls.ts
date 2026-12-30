@@ -11,7 +11,7 @@ export const GOAL =
     "You're Steev Thomas, and Manchester has lost its power. Cross the rooftops and switch the four cinemas back on. Each one shows a project."
 
 export const STEPS = [
-    "Two or three bugs guard each cinema, and they shoot first. Jump the static or answer with your light beam. Three hits fix a bug.",
+    "Two or three bugs guard each cinema, and they shoot first. Jump the low shots, duck the high ones, or slide under both. Three hits with your light beam fix a bug.",
     "Once the bugs are gone, use the projector to light the screen and read the project's story. Every screen you light moves the day on: night, sunrise, midday, dusk.",
     "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
     "Fall or lose all three lights and it's another take, from the same roof.",
@@ -24,6 +24,7 @@ export const CONTROLS: Record<Device, { does: string; keys: string[] }[]> = {
     Keyboard: [
         { does: "Run", keys: ["←", "→", "A", "D"] },
         { does: "Jump", keys: ["Space", "↑", "W"] },
+        { does: "Duck, or slide while running", keys: ["↓", "S"] },
         { does: "Light beam", keys: ["F", "J", "Click"] },
         { does: "Use", keys: ["E"] },
         { does: "Pause", keys: ["P", "Esc"] },
@@ -31,12 +32,14 @@ export const CONTROLS: Record<Device, { does: string; keys: string[] }[]> = {
     Touch: [
         { does: "Run", keys: ["←", "→"] },
         { does: "Jump", keys: ["↑"] },
+        { does: "Duck, or slide while running", keys: ["↓"] },
         { does: "Light beam", keys: ["☀"] },
         { does: "Use", keys: ["Tap the prompt"] },
     ],
     Gamepad: [
         { does: "Run", keys: ["Stick", "D-pad"] },
         { does: "Jump", keys: ["A"] },
+        { does: "Duck, or slide while running", keys: ["Stick down", "D-pad"] },
         { does: "Light beam", keys: ["X", "RT"] },
         { does: "Use", keys: ["B", "Y"] },
         { does: "Pause", keys: ["Start"] },

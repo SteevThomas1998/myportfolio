@@ -24,6 +24,7 @@ const LATER = {
     phone: ["/cinema/game/phone.webp"],
     crawler: ["/cinema/game/crawler.webp"],
     flyer: ["/cinema/game/flyer.webp"],
+    moves: ["/cinema/game/moves.webp"],
 } as const
 type Plate = keyof typeof FIRST | keyof typeof LATER
 export type Art = Partial<Record<Plate, HTMLImageElement>> & { shots: (HTMLImageElement | undefined)[] }
@@ -62,7 +63,7 @@ export async function loadArt(small: boolean): Promise<Art> {
 }
 
 export type GameEvent =
-    | { type: "jump" | "land" | "fall" | "finale" }
+    | { type: "jump" | "land" | "fall" | "slide" | "finale" }
     | { type: "skill"; name: string }
     | { type: "lit"; index: number }
     /** What the player is standing at, if anything */
@@ -112,7 +113,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
     const face = (name: string) => getComputedStyle(document.body).getPropertyValue(name) || "monospace"
     const sign = face("--font-display")
     const pixel = face("--font-pixel")
-    const input: Input & { fire: boolean } = { left: false, right: false, jump: false, fire: false }
+    const input: Input & { fire: boolean } = { left: false, right: false, jump: false, down: false, fire: false }
     const got = new Set(save.skills)
     // Seconds since each screen was lit; saved ones start fully on
     const litFor: (number | null)[] = cinemas.map((c) => (save.lit.includes(c.reel.slug) ? 99 : null))
@@ -599,6 +600,16 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         ctx.scale(player.facing, 1)
         if (!player.grounded) ctx.rotate(Math.max(-0.12, Math.min(0.14, player.vy / 7000)))
         else if (!moving && !calm) ctx.scale(1, 1 + Math.sin(time * 2.4) * 0.006)
+        const low = player.slide > 0 ? 1 : player.ducking ? 0 : null
+        if (low !== null && art.moves) {
+            // Ducking, then sliding, side by side at the same scale as the rest
+            const half = art.moves.naturalWidth / 2
+            const mw = (half * h) / CELL.h
+            const mh = (art.moves.naturalHeight * h) / CELL.h
+            ctx.drawImage(art.moves, low * half, 0, half, art.moves.naturalHeight, -mw / 2, -mh + 2, mw, mh)
+            ctx.restore()
+            return
+        }
         ctx.drawImage(
             art.hero,
             // Skips the top few pixels, where the row above can bleed in
@@ -800,7 +811,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         },
         pause() {
             cancelAnimationFrame(raf)
-            input.left = input.right = input.jump = input.fire = false
+            input.left = input.right = input.jump = input.down = input.fire = false
         },
         destroy() {
             cancelAnimationFrame(raf)

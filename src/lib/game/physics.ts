@@ -9,6 +9,12 @@ const JUMP = 1050
 const COYOTE = 0.1
 const BUFFER = 0.13
 const HALF = 26
+/** A slide: seconds, top speed, and the pause before another */
+const SLIDE = 0.5
+const SLIDE_SPEED = 680
+const SLIDE_REST = 0.35
+/** Running at least this fast, ducking becomes a slide */
+const SLIDE_FROM = 240
 /** Feet this far below a roof edge still make the ledge */
 const LEDGE = 34
 
@@ -16,6 +22,8 @@ export interface Input {
     left: boolean
     right: boolean
     jump: boolean
+    /** Duck, or slide when running */
+    down: boolean
 }
 
 export interface Player {
@@ -31,7 +39,17 @@ export interface Player {
     coyote: number
     buffer: number
     jumpHeld: boolean
+    ducking: boolean
+    /** Seconds of slide left, then of rest */
+    slide: number
+    slideRest: number
+    /** Down was pressed and hasn't been used yet, so it can be pressed just before landing */
+    slideReady: boolean
+    downHeld: boolean
 }
+
+/** How tall he is to a shot: a slide goes under everything, a duck under the high ones */
+export const heightOf = (p: Player) => (p.slide > 0 ? 44 : p.ducking ? 60 : 150)
 
 export function roofAt(x: number): Building {
     return buildings.find((b) => x >= b.x && x <= b.x + b.w) ?? buildings[0]
@@ -43,19 +61,40 @@ export function spawn(x: number): Player {
     return {
         x: inset, y: roof.y, vx: 0, vy: 0, facing: 1, grounded: true, roof,
         distance: 0, coyote: 0, buffer: 0, jumpHeld: false,
+        ducking: false, slide: 0, slideRest: 0, slideReady: false, downHeld: false,
     }
 }
 
 /** Advance the player by one fixed step. Returns what happened, for sound and effects. */
-export function step(p: Player, input: Input, dt = STEP): "jump" | "land" | "fall" | null {
-    let event: "jump" | "land" | "fall" | null = null
+export function step(p: Player, input: Input, dt = STEP): "jump" | "land" | "fall" | "slide" | null {
+    let event: "jump" | "land" | "fall" | "slide" | null = null
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0)
 
-    if (dir) {
+    if (input.down !== p.downHeld) p.slideReady = input.down
+    p.downHeld = input.down
+    p.slideRest = Math.max(0, p.slideRest - dt)
+    const low = input.down && p.grounded
+    if (low && p.slideReady && p.slide <= 0 && p.slideRest === 0) {
+        p.slideReady = false
+        if (Math.abs(p.vx) > SLIDE_FROM) {
+            p.slide = SLIDE
+            p.facing = Math.sign(p.vx) as 1 | -1
+            event = "slide"
+        }
+    }
+    if (p.slide > 0) {
+        p.slide = p.grounded ? p.slide - dt : 0
+        if (p.slide <= 0) p.slideRest = SLIDE_REST
+    }
+    p.ducking = low && p.slide <= 0
+
+    if (p.slide > 0) p.vx = p.facing * (RUN + (SLIDE_SPEED - RUN) * (p.slide / SLIDE))
+    else if (dir && !p.ducking) {
         p.facing = dir as 1 | -1
         p.vx += dir * ACCEL * dt
         p.vx = Math.max(-RUN, Math.min(RUN, p.vx))
     } else {
+        if (dir) p.facing = dir as 1 | -1
         const slow = FRICTION * dt * (p.grounded ? 1 : 0.35)
         p.vx = Math.abs(p.vx) <= slow ? 0 : p.vx - Math.sign(p.vx) * slow
     }
@@ -65,6 +104,9 @@ export function step(p: Player, input: Input, dt = STEP): "jump" | "land" | "fal
     p.jumpHeld = input.jump
     if (p.buffer > 0 && p.coyote > 0) {
         p.vy = -JUMP
+        p.vx = Math.max(-RUN, Math.min(RUN, p.vx))
+        p.slide = 0
+        p.ducking = false
         p.grounded = false
         p.buffer = p.coyote = 0
         event = "jump"

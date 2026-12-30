@@ -134,7 +134,7 @@ export const allProjects: Project[] = [
         ],
         features: [
             "A playable home page, with everything also written out beneath it",
-            "Bugs that shoot first, and a light beam to fix them with",
+            "Bugs that shoot first: jump, duck or slide past their shots, and fix them with a light beam",
             "Custom canvas engine with fixed-step physics and saved progress",
             "Keyboard, mouse, touch and gamepad controls",
             "A day cycle that relights the whole city, linked to the site's day and night switch",
