@@ -47,7 +47,7 @@ export function CreditsRoll() {
                 <motion.div ref={listRef} style={reduce ? undefined : { y }} className="mx-auto max-w-2xl space-y-14 px-4 text-center">
                     {credits.map((c, i) => (
                         <div key={c.role}>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-bone/45 sm:text-xs">{c.role}</p>
+                            <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">{c.role}</p>
                             <div className="mt-4 space-y-1">
                                 {c.names.map((n) => (
                                     <p
@@ -66,7 +66,7 @@ export function CreditsRoll() {
                     ))}
                     <div ref={finRef} className="pt-[20vh]">
                         <p className="font-display text-[clamp(4rem,14vw,12rem)] italic leading-none text-reel-bone">Fin.</p>
-                        <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.4em] text-reel-sodium sm:text-xs">
+                        <p className="mt-4 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">
                             Or the opening scene of yours
                         </p>
                     </div>

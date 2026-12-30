@@ -63,23 +63,23 @@ export function ExperienceTimeline() {
                     transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
                     className="grid gap-4 py-10 md:grid-cols-[14rem_1fr] md:gap-10"
                 >
-                    <div className="font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone/50">
+                    <div className="font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/75">
                         <span className="text-reel-sodium">Take {String(experienceData.length - index).padStart(2, "0")}</span>
                         <br />
                         {item.year}
                     </div>
                     <div>
                         <h3 className="font-display text-3xl leading-tight text-reel-bone sm:text-4xl">{item.title}</h3>
-                        <p className="mt-1 font-serif text-lg italic text-reel-bone/60">{item.company}</p>
+                        <p className="mt-1 font-sans text-lg italic text-reel-bone/70">{item.company}</p>
                         <ul className="mt-5 max-w-3xl space-y-2.5">
                             {item.bullets.map((bullet, i) => (
-                                <li key={i} className="flex items-start gap-3 font-serif text-reel-bone/75 sm:text-[17px]">
+                                <li key={i} className="flex items-start gap-3 font-sans text-reel-bone/75 sm:text-[17px]">
                                     <span className="mt-[0.6em] h-px w-4 shrink-0 bg-reel-sodium" />
                                     {bullet}
                                 </li>
                             ))}
                         </ul>
-                        <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/45 sm:text-[11px]">
+                        <p className="mt-5 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-xs">
                             {item.skills.join(" · ")}
                         </p>
                     </div>

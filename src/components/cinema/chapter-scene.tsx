@@ -33,13 +33,13 @@ export function ChapterScene({ chapter }: { chapter: Chapter }) {
                 style={reduce ? undefined : { y: textY, opacity: textOpacity }}
                 className="absolute inset-x-4 bottom-12 max-w-2xl sm:inset-x-[6vw] sm:bottom-16"
             >
-                <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-reel-bone/70 sm:text-xs">
+                <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/70 sm:text-[13px]">
                     <span className="text-reel-sodium">Ch. {chapter.number}</span> · {chapter.place} · {chapter.years}
                 </p>
                 <h3 className="mt-3 font-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.95] text-reel-bone">
                     {chapter.heading}
                 </h3>
-                <p className="mt-4 font-serif text-base leading-relaxed text-reel-bone/80 sm:text-lg">{chapter.body}</p>
+                <p className="mt-4 font-sans text-base leading-relaxed text-reel-bone/80 sm:text-lg">{chapter.body}</p>
             </motion.div>
         </section>
     )

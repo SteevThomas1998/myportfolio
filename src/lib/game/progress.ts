@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 
-// Trophies and Projectionist save data, kept in this browser only.
+// Trophies and saved games, kept in this browser only.
 
 export const trophies = {
     "opening-night": { name: "Opening night", how: "Set off across the rooftops" },
@@ -27,6 +27,8 @@ export interface Progress {
     skills: string[]
     takes: number
     x: number | null
+    /** Time of day on the rooftops, 0 to 24 */
+    hour: number | null
     sound: boolean
     /** Whether the bugs are out. Off is "just explore" */
     bugs: boolean
@@ -37,8 +39,9 @@ export interface Progress {
 /** Raised when the rooftops move, so an old position isn't mistaken for a new one */
 const LAYOUT = 2
 
+// The game's first working title. Renaming it would lose everyone's saved game.
 const KEY = "projectionist"
-const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, sound: false, bugs: true, cleared: [] }
+const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, hour: null, sound: false, bugs: true, cleared: [] }
 
 let state: Progress = EMPTY
 let loaded = false
@@ -57,6 +60,7 @@ function load() {
             skills: list(saved.skills),
             takes: Number.isFinite(saved.takes) ? saved.takes : 1,
             x: saved.layout === LAYOUT && Number.isFinite(saved.x) ? saved.x : null,
+            hour: Number.isFinite(saved.hour) && saved.hour >= 0 && saved.hour < 24 ? saved.hour : null,
             sound: saved.layout === LAYOUT && saved.sound === true,
             bugs: saved.bugs !== false,
             cleared: list(saved.cleared),

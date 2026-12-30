@@ -20,11 +20,11 @@ function CommandTrigger() {
                 document.dispatchEvent(event)
             }}
             aria-label="Search the site"
-            className="inline-flex h-10 w-10 items-center justify-center gap-2 border border-reel-bone/15 bg-reel-bone/[0.04] font-mono text-xs text-reel-bone/60 sm:w-[200px] sm:justify-start sm:px-3 transition-colors hover:border-reel-sodium/60 hover:text-reel-bone"
+            className="inline-flex h-10 w-10 items-center justify-center gap-2 pixel-btn bg-reel-ink/70 font-pixel text-xs text-reel-bone/75 sm:max-md:w-[200px] sm:max-md:justify-start sm:max-md:px-3 lg:w-[200px] lg:justify-start lg:px-3 hover:text-reel-bone"
         >
             <Search className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline-flex">Search...</span>
-            <kbd className="pointer-events-none ml-auto hidden h-5 select-none items-center gap-1 border border-reel-bone/15 px-1.5 font-mono text-[10px] font-medium sm:inline-flex">
+            <span className="hidden sm:max-md:inline lg:inline">Search...</span>
+            <kbd className="pointer-events-none ml-auto hidden h-5 select-none items-center gap-1 border border-reel-bone/25 px-1.5 font-pixel text-[10px] font-medium sm:max-md:inline-flex lg:inline-flex">
                 <span className="text-xs">⌘</span>K
             </kbd>
         </button>
@@ -41,7 +41,7 @@ const navLinks = [
 
 export function Header() {
     const [open, setOpen] = useState(false)
-    // The home page opens in the game, which is always night; the header floats over it
+    // The home page opens in the game, which keeps the night palette whatever its time of day; the header floats over it
     const pathname = usePathname()
     const home = pathname === "/"
     // ...until the page beneath the game scrolls up under it
@@ -56,18 +56,18 @@ export function Header() {
 
     return (
         <>
-            <header className={cn("sticky top-0 z-50 w-full", cinematic ? "reel-night bg-gradient-to-b from-reel-ink/80 to-transparent text-reel-bone" : "border-b border-reel-bone/10 bg-reel-page/80 backdrop-blur-md")}>
+            <header className={cn("sticky top-0 z-50 w-full", cinematic ? "reel-night bg-gradient-to-b from-reel-ink/95 via-reel-ink/85 via-60% to-transparent text-reel-bone" : "border-b border-reel-bone/10 bg-reel-page/80 backdrop-blur-md")}>
                 <div className="container flex h-14 max-w-screen-2xl items-center">
                     <div className="mr-4 hidden md:flex">
                         <Link href="/" className="mr-8 flex items-center py-1.5">
-                            <Logo />
+                            <Logo className="[&_.font-pixel]:hidden lg:[&_.font-pixel]:block" />
                         </Link>
                         <nav className="flex items-center gap-4 text-sm lg:gap-6">
                             {navLinks.map(link => (
                                 <Link
                                     key={link.href}
                                     href={link.href}
-                                    className={cn("font-mono text-[11px] uppercase tracking-[0.2em] transition-colors hover:text-reel-sodium", (link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)) ? "text-reel-bone" : "text-reel-bone/55")}
+                                    className={cn("font-pixel text-xs uppercase tracking-[0.02em] transition-colors hover:text-reel-sodium", (link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)) ? "text-reel-bone" : "text-reel-bone/70")}
                                 >
                                     {link.label}
                                 </Link>
@@ -86,11 +86,11 @@ export function Header() {
                             <span className="sr-only">Open Menu</span>
                         </Button>
                         <Link href="/" className="flex items-center py-1.5">
-                            <Logo className="[&_.font-mono]:hidden min-[440px]:[&_.font-mono]:block" />
+                            <Logo className="[&_.font-pixel]:hidden min-[440px]:[&_.font-pixel]:block" />
                         </Link>
                     </div>
 
-                    <div className="flex flex-1 items-center justify-end gap-2">
+                    <div className="flex flex-1 items-center justify-end gap-3.5">
                         <div>
                             <CommandTrigger />
                         </div>
@@ -137,7 +137,7 @@ export function Header() {
                                     <Link
                                         href={link.href}
                                         onClick={() => setOpen(false)}
-                                        className="font-display text-5xl italic text-reel-bone/70 transition-colors duration-200 hover:text-reel-sodium"
+                                        className="font-display text-5xl text-reel-bone/85 transition-colors duration-200 hover:text-reel-sodium"
                                     >
                                         {link.label}
                                     </Link>
@@ -157,7 +157,7 @@ export function Header() {
                                 <Button
                                     variant="outline"
                                     size="lg"
-                                    className="w-full rounded-none border-reel-bone/30 bg-transparent font-mono text-xs uppercase tracking-[0.3em] transition-colors hover:border-reel-sodium hover:text-reel-sodium"
+                                    className="w-full rounded-none border-reel-bone/30 bg-transparent font-pixel text-[13px] uppercase tracking-[0.02em] transition-colors hover:border-reel-sodium hover:text-reel-sodium"
                                 >
                                     Get in Touch →
                                 </Button>

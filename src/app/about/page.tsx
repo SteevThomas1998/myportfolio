@@ -93,10 +93,10 @@ export default function AboutPage() {
                 <div className="divide-y divide-reel-bone/10 border-y border-reel-bone/10">
                     {education.map((e) => (
                         <div key={e.title} className="grid gap-2 py-8 md:grid-cols-[14rem_1fr] md:gap-10">
-                            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-reel-sodium">{e.years}</p>
+                            <p className="font-pixel text-xs uppercase tracking-[0.02em] text-reel-sodium">{e.years}</p>
                             <div>
                                 <h3 className="font-display text-3xl text-reel-bone">{e.title}</h3>
-                                <p className="mt-1 font-serif text-lg italic text-reel-bone/60">{e.detail}</p>
+                                <p className="mt-1 font-sans text-lg italic text-reel-bone/70">{e.detail}</p>
                             </div>
                         </div>
                     ))}
@@ -108,7 +108,7 @@ export default function AboutPage() {
                 <div className="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
                     {skills.map((group) => (
                         <div key={group.role}>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-reel-bone/45 sm:text-xs">{group.role}</p>
+                            <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">{group.role}</p>
                             <ul className="mt-3 space-y-1">
                                 {group.names.map((n) => (
                                     <li key={n} className="font-display text-2xl text-reel-bone">
@@ -127,20 +127,20 @@ export default function AboutPage() {
                     {laurels.map((l) => (
                         <div key={l.title} className="flex flex-col items-center border border-reel-bone/15 px-6 py-8 text-center">
                             <Laurel />
-                            <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-sodium">{l.issuer}</p>
+                            <p className="mt-4 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium">{l.issuer}</p>
                             <h3 className="mt-2 font-display text-xl leading-snug text-reel-bone">{l.title}</h3>
-                            <p className="mt-3 font-serif text-sm text-reel-bone/60">{l.detail}</p>
+                            <p className="mt-3 font-sans text-sm text-reel-bone/70">{l.detail}</p>
                             {l.href ? (
                                 <a
                                     href={l.href}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="mt-1 inline-block py-3 font-mono text-[10px] uppercase tracking-[0.25em] text-reel-sodium underline-offset-4 hover:underline"
+                                    className="mt-1 inline-block py-3 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium underline-offset-4 hover:underline"
                                 >
                                     View certificate →
                                 </a>
                             ) : (
-                                <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/40">{l.note}</p>
+                                <p className="mt-3 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75">{l.note}</p>
                             )}
                         </div>
                     ))}

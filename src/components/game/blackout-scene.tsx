@@ -65,7 +65,7 @@ export function BlackoutScene({ as: Heading = "h2" }: { as?: "h1" | "h2" }) {
                 <Heading className="max-w-4xl font-display text-[clamp(2.75rem,8vw,7.5rem)] leading-[0.92]">
                     {restored ? "You brought the lights back." : <>The power&apos;s out. <span className="italic">Find the lights.</span></>}
                 </Heading>
-                <p className="mt-5 max-w-xl font-serif text-lg text-reel-bone/80 sm:text-xl">
+                <p className="mt-5 max-w-xl font-sans text-lg text-reel-bone/80 sm:text-xl">
                     Play The Projectionist: a short run across the Manchester rooftops, switching on four cinema screens.
                     Each one is showing a project I built.
                 </p>
@@ -73,11 +73,11 @@ export function BlackoutScene({ as: Heading = "h2" }: { as?: "h1" | "h2" }) {
                     <button
                         type="button"
                         onClick={() => window.location.assign("/")}
-                        className="min-h-12 bg-reel-sodium px-8 font-mono text-xs uppercase tracking-[0.25em] text-reel-ink outline-none hover:bg-reel-bone focus-visible:ring-2 focus-visible:ring-reel-bone focus-visible:ring-offset-4 focus-visible:ring-offset-reel-ink"
+                        className="min-h-12 bg-reel-sodium px-8 font-pixel text-[13px] uppercase tracking-[0.02em] text-reel-ink outline-none hover:bg-reel-bone focus-visible:ring-2 focus-visible:ring-reel-bone focus-visible:ring-offset-4 focus-visible:ring-offset-reel-ink"
                     >
                         {lit.length > 0 && !restored ? "Continue" : "Play the scene"}
                     </button>
-                    <p className="font-serif text-reel-bone/70">
+                    <p className="font-sans text-reel-bone/70">
                         {lit.length > 0
                             ? `${lit.length} of ${cinemas.length} screens lit`
                             : "Two minutes. Keyboard, touch or gamepad."}

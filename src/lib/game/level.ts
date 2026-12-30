@@ -1,4 +1,4 @@
-// "The Projectionist" level: a row of Manchester rooftops, measured in world
+// The Blackout Run level: a row of Manchester rooftops, measured in world
 // units (the character is about 150 tall, y grows downwards).
 
 import { reels } from "@/lib/reels"

@@ -1,10 +1,14 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
-import { X, ArrowUp, Sparkles } from "lucide-react"
+import { ArrowUp, Gamepad2, Sparkles, X } from "lucide-react"
+import { usePathname } from "next/navigation"
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { useChat } from "ai/react"
 import ReactMarkdown from "react-markdown"
+import { HowToPlay } from "@/components/game/how-to-play"
+import { HOW_TO_PLAY, PAUSE_GAME } from "@/lib/game/controls"
+import { cn } from "@/lib/utils"
 
 const PROMPTS = ["What has Steev built?", "What's his tech stack?", "Is he open to new roles?"]
 
@@ -15,12 +19,22 @@ const PROSE =
     "[--tw-prose-counters:currentColor] [--tw-prose-headings:currentColor] [--tw-prose-code:currentColor] " +
     "[--tw-prose-links:rgb(var(--reel-sodium))]"
 
+type Tab = "play" | "ask"
+const TABS: { id: Tab; label: string }[] = [
+    { id: "play", label: "How to play" },
+    { id: "ask", label: "Ask my AI" },
+]
+
 /**
- * Director's commentary: an AI assistant that talks about Steev's work,
- * styled as a film slate so it reads as part of the picture.
+ * The help menu: how to play the game on the home page, and an AI assistant
+ * that talks about Steev's work.
  */
 export function ChatBot() {
     const [isOpen, setIsOpen] = useState(false)
+    const [tab, setTab] = useState<Tab>("ask")
+    const home = usePathname() === "/"
+    const panel = useRef<HTMLDivElement>(null)
+    const opener = useRef<Element | null>(null)
     const scrollRef = useRef<HTMLDivElement>(null)
     const inputRef = useRef<HTMLInputElement>(null)
     const reduce = useReducedMotion()
@@ -30,7 +44,7 @@ export function ChatBot() {
             {
                 id: "welcome",
                 role: "assistant",
-                content: "Hi, I'm Steev's AI assistant. Ask me anything about his projects, skills or experience.",
+                content: "Hi, I'm Steev's AI assistant. Ask me anything about his projects, skills or experience, or how to play the game.",
             },
         ],
     })
@@ -39,9 +53,28 @@ export function ChatBot() {
         scrollRef.current?.scrollIntoView({ behavior: "smooth" })
     }, [messages, isLoading])
 
+    const open = (next: Tab) => {
+        opener.current = document.activeElement
+        window.dispatchEvent(new Event(PAUSE_GAME))
+        setTab(next)
+        setIsOpen(true)
+    }
+    const close = () => {
+        setIsOpen(false)
+        if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true })
+    }
+
     useEffect(() => {
-        if (isOpen) inputRef.current?.focus()
-    }, [isOpen])
+        const guide = () => open("play")
+        window.addEventListener(HOW_TO_PLAY, guide)
+        return () => window.removeEventListener(HOW_TO_PLAY, guide)
+    }, [])
+
+    useEffect(() => {
+        if (!isOpen) return
+        if (tab === "ask") inputRef.current?.focus()
+        else panel.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus({ preventScroll: true })
+    }, [isOpen, tab])
 
     const fresh = messages.length === 1
 
@@ -50,51 +83,61 @@ export function ChatBot() {
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
+                        ref={panel}
                         role="dialog"
-                        aria-label="AI assistant"
+                        aria-label="Help: how to play, and Steev's AI assistant"
+                        onKeyDown={(e) => {
+                            if (e.key === "Escape") close()
+                            else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && (e.target as HTMLElement).role === "tab") setTab(tab === "play" ? "ask" : "play")
+                        }}
                         initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 16 }}
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                        className="fixed bottom-24 right-4 z-50 flex h-[min(520px,calc(100svh-8rem))] w-[min(380px,calc(100vw-2rem))] flex-col border border-reel-bone/15 bg-reel-ink/95 text-reel-bone shadow-[0_30px_80px_-20px_rgb(0_0_0/0.6)] backdrop-blur-xl"
+                        className={cn("pixel fixed bottom-28 right-5 z-50 flex h-[min(560px,calc(100svh-9rem))] w-[min(400px,calc(100vw-2.5rem))] flex-col bg-reel-ink text-reel-bone", home && "reel-night")}
                     >
-                        {/* Slate header */}
-                        <div className="flex items-start justify-between border-b border-reel-bone/15 px-5 py-4">
-                            <div className="space-y-1.5">
-                                <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/60">
-                                    <span className="text-reel-sodium">Bonus</span> — Director&apos;s commentary
-                                </p>
-                                <p className="flex items-center gap-2 font-display text-xl italic">
-                                    Ask about my work
-                                    <span className="inline-flex items-center gap-1 border border-reel-sodium/50 px-1.5 py-0.5 font-mono text-[9px] not-italic uppercase tracking-[0.2em] text-reel-sodium">
-                                        <Sparkles className="h-2.5 w-2.5" aria-hidden />
-                                        AI
-                                    </span>
-                                </p>
+                        <div className="flex items-stretch border-b-[3px] border-[rgb(var(--reel-line))]">
+                            <div role="tablist" aria-label="Help" className="flex flex-1">
+                                {TABS.map((t) => (
+                                    <button
+                                        key={t.id}
+                                        type="button"
+                                        role="tab"
+                                        id={`help-tab-${t.id}`}
+                                        aria-controls="help-panel"
+                                        aria-selected={tab === t.id}
+                                        tabIndex={tab === t.id ? 0 : -1}
+                                        onClick={() => setTab(t.id)}
+                                        className={cn(
+                                            "flex min-h-12 flex-1 items-center justify-center gap-2 px-2 font-pixel text-xs uppercase outline-none focus-visible:underline focus-visible:underline-offset-4",
+                                            tab === t.id ? "bg-reel-sodium text-reel-ink" : "text-reel-bone/80 hover:text-reel-sodium"
+                                        )}
+                                    >
+                                        {t.id === "play" ? <Gamepad2 className="h-4 w-4" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                                        {t.label}
+                                    </button>
+                                ))}
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setIsOpen(false)}
-                                className="-mr-2 -mt-1 flex h-9 w-9 items-center justify-center text-reel-bone/60 hover:text-reel-bone"
-                                aria-label="Close assistant"
-                            >
-                                <X className="h-4 w-4" />
+                            <button type="button" onClick={close} className="flex w-12 items-center justify-center text-reel-bone/75 hover:text-reel-sodium" aria-label="Close help">
+                                <X className="h-5 w-5" />
                             </button>
                         </div>
 
                         {/* Transcript */}
+                        <div role="tabpanel" id="help-panel" aria-labelledby={`help-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
+                        {tab === "play" ? <HowToPlay home={home} /> : (<>
                         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
                             {messages.map((message) =>
                                 message.role === "user" ? (
                                     <div key={message.id} className="flex justify-end">
-                                        <div className="max-w-[85%] bg-reel-bone px-3.5 py-2.5 text-sm text-reel-ink">
+                                        <div className="max-w-[85%] bg-reel-bone px-3.5 py-2.5 text-base text-reel-ink">
                                             {message.content}
                                         </div>
                                     </div>
                                 ) : (
                                     <div key={message.id} className="space-y-1.5">
-                                        <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-reel-sodium">AI</p>
-                                        <div className={`${PROSE} font-serif text-[15px] text-reel-bone/90`}>
+                                        <p className="font-pixel text-[10px] uppercase tracking-[0.02em] text-reel-sodium">AI</p>
+                                        <div className={`${PROSE} font-sans text-[15px] text-reel-bone/90`}>
                                             <ReactMarkdown>{message.content}</ReactMarkdown>
                                         </div>
                                     </div>
@@ -102,7 +145,7 @@ export function ChatBot() {
                             )}
                             {isLoading && messages[messages.length - 1]?.role === "user" && (
                                 <div className="space-y-1.5" aria-live="polite">
-                                    <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-reel-sodium">AI</p>
+                                    <p className="font-pixel text-[10px] uppercase tracking-[0.02em] text-reel-sodium">AI</p>
                                     <p className="flex items-center gap-1 text-reel-bone/60">
                                         <span className="sr-only">Thinking</span>
                                         {[0, 1, 2].map((i) => (
@@ -117,13 +160,13 @@ export function ChatBot() {
                                 </div>
                             )}
                             {fresh && (
-                                <div className="flex flex-wrap gap-2 pt-1">
+                                <div className="flex flex-wrap gap-3.5 px-1 pt-1">
                                     {PROMPTS.map((p) => (
                                         <button
                                             key={p}
                                             type="button"
                                             onClick={() => append({ role: "user", content: p })}
-                                            className="border border-reel-bone/20 px-3 py-1.5 text-left font-serif text-sm text-reel-bone/80 hover:border-reel-sodium hover:text-reel-bone"
+                                            className="pixel-btn px-3 pb-2.5 pt-2 text-left text-sm text-reel-bone/85 hover:text-reel-bone"
                                         >
                                             {p}
                                         </button>
@@ -140,44 +183,42 @@ export function ChatBot() {
                                 value={input}
                                 onChange={handleInputChange}
                                 aria-label="Message the AI assistant"
-                                className="min-w-0 flex-1 bg-transparent py-2 font-serif text-base text-reel-bone placeholder:text-reel-bone/40 focus:outline-none"
+                                className="min-w-0 flex-1 bg-transparent py-2 font-sans text-base text-reel-bone placeholder:text-reel-bone/40 focus:outline-none"
                             />
                             <button
                                 type="submit"
                                 disabled={!input.trim() || isLoading}
                                 aria-label="Send"
-                                className="flex h-9 w-9 shrink-0 items-center justify-center bg-reel-sodium text-reel-page disabled:opacity-30"
+                                className="pixel-btn pixel-go mr-1 flex h-10 w-10 shrink-0 items-center justify-center pb-1 disabled:opacity-40"
                             >
                                 <ArrowUp className="h-4 w-4" />
                             </button>
                         </form>
-                        <p className="px-5 pb-3 font-mono text-[9px] uppercase tracking-[0.2em] text-reel-bone/40">
-                            AI-generated · may be imperfect
+                        <p className="px-5 pb-3 font-pixel text-[10px] uppercase tracking-[0.02em] text-reel-bone/75">
+                            Written by AI, so it can be wrong
                         </p>
+                        </>)}
+                        </div>
                     </motion.div>
                 )}
             </AnimatePresence>
 
-            {/* Launcher: a slate tag rather than a generic bubble */}
+            {/* Launcher. Over the game it keeps the night palette in both themes. */}
             <motion.button
                 type="button"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 2, duration: 0.6 }}
-                onClick={() => setIsOpen(!isOpen)}
+                transition={{ delay: 1.2, duration: 0.5 }}
+                onClick={() => (isOpen ? close() : open(home && fresh ? "play" : "ask"))}
                 aria-expanded={isOpen}
-                aria-label={isOpen ? "Close AI assistant" : "Open AI assistant"}
-                className="chat-launcher group fixed bottom-8 right-4 z-50 flex h-12 items-center gap-3 border border-reel-bone/20 bg-reel-ink/85 pl-3 pr-4 text-reel-bone shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md hover:border-reel-sodium"
+                className={cn("chat-launcher pixel-btn fixed bottom-9 right-5 z-50 flex h-14 items-center gap-3 bg-reel-ink pl-2.5 pr-4 text-reel-bone", home && "reel-night")}
             >
-                <span className="relative flex h-7 w-7 items-center justify-center bg-reel-sodium text-reel-page">
-                    {isOpen ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-                    {!isOpen && (
-                        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-ping rounded-full bg-reel-sodium motion-reduce:hidden" aria-hidden />
-                    )}
+                <span className="pixel-go flex h-9 w-9 items-center justify-center">
+                    {isOpen ? <X className="h-5 w-5" /> : home ? <Gamepad2 className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
                 </span>
-                <span className="flex flex-col items-start leading-none">
-                    <span className="font-mono text-[9px] uppercase tracking-[0.3em] text-reel-bone/60">AI assistant</span>
-                    <span className="mt-1 font-display text-base italic">{isOpen ? "Close" : "Ask my AI"}</span>
+                <span className="flex flex-col items-start gap-1 pb-1 text-left uppercase leading-none">
+                    <span className="font-pixel text-sm">{isOpen ? "Close" : home ? "How to play" : "Ask my AI"}</span>
+                    <span className="font-pixel text-[11px] text-reel-sodium">{isOpen ? "Help" : home ? "+ Ask my AI" : "AI assistant"}</span>
                 </span>
             </motion.button>
         </>

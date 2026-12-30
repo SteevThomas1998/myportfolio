@@ -19,9 +19,9 @@ const reveal = {
     viewport: { once: true, margin: "-10%" },
 }
 
-const label = "font-mono text-[10px] uppercase tracking-[0.35em] text-reel-bone/55 sm:text-xs"
+const label = "font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]"
 const field =
-    "w-full border-0 border-b border-reel-bone/25 bg-transparent px-0 py-3 font-serif text-lg text-reel-bone " +
+    "w-full border-0 border-b border-reel-bone/25 bg-transparent px-0 py-3 font-sans text-lg text-reel-bone " +
     "placeholder:text-reel-bone/30 focus:border-reel-sodium focus:outline-none focus:ring-0 disabled:opacity-50"
 
 /** The post-credits scene: a call sheet to get in touch, and the contact sheet. */
@@ -84,13 +84,13 @@ export function Contact() {
     return (
         <section className="relative mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-[6vw] md:pt-16" aria-labelledby="contact-title">
             <motion.header {...reveal} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="mb-16 max-w-3xl md:mb-24">
-                <p className="mb-6 font-mono text-[10px] uppercase tracking-[0.35em] text-reel-sodium sm:text-xs">
+                <p className="mb-6 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">
                     Post-credits scene
                 </p>
                 <h2 id="contact-title" className="font-display text-[clamp(2.75rem,7vw,6rem)] leading-[0.95] tracking-[-0.02em] text-reel-bone">
                     Let&apos;s make <span className="italic">the next one.</span>
                 </h2>
-                <p className="mt-6 max-w-xl font-serif text-lg text-reel-bone/70 sm:text-xl">
+                <p className="mt-6 max-w-xl font-sans text-lg text-reel-bone/70 sm:text-xl">
                     A brief, a half-formed idea or a role to fill. Send it over and I&apos;ll get back to you.
                 </p>
             </motion.header>
@@ -152,7 +152,7 @@ export function Contact() {
                         <button
                             type="submit"
                             disabled={status === 'submitting'}
-                            className="group inline-flex h-14 items-center justify-between gap-6 bg-reel-sodium px-6 font-mono text-xs uppercase tracking-[0.3em] text-reel-page hover:bg-reel-bone disabled:opacity-60 sm:min-w-[13rem]"
+                            className="group inline-flex h-14 items-center justify-between gap-6 pixel-btn pixel-go px-6 font-pixel text-[13px] uppercase tracking-[0.02em] disabled:opacity-60 sm:min-w-[13rem]"
                         >
                             {status === 'submitting' ? 'Sending…' : 'Send it'}
                             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
@@ -160,10 +160,10 @@ export function Contact() {
                     </div>
                     <div aria-live="polite">
                         {status === 'success' && (
-                            <p className="font-serif text-lg italic text-reel-sodium">That&apos;s a wrap. Message received, I&apos;ll be in touch.</p>
+                            <p className="font-sans text-lg italic text-reel-sodium">That&apos;s a wrap. Message received, I&apos;ll be in touch.</p>
                         )}
                         {status === 'error' && (
-                            <p className="font-mono text-xs uppercase tracking-[0.2em] text-red-600 dark:text-red-400">
+                            <p className="font-pixel text-[13px] uppercase tracking-[0.02em] text-red-600 dark:text-red-400">
                                 {errorMessage || "Something went wrong. Please try again."}
                             </p>
                         )}
@@ -189,7 +189,7 @@ export function Contact() {
                                         <span className="mt-2 block break-words font-display text-[clamp(1.5rem,3vw,2.25rem)] leading-tight text-reel-bone transition-colors group-hover:text-reel-sodium">
                                             {c.name}
                                         </span>
-                                        <span className="mt-1 block font-serif text-reel-bone/55">{c.note}</span>
+                                        <span className="mt-1 block font-sans text-reel-bone/70">{c.note}</span>
                                     </span>
                                     <ArrowUpRight
                                         className="mt-7 h-5 w-5 shrink-0 text-reel-bone/40 transition-all group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-reel-sodium"

@@ -17,7 +17,7 @@ export default function TravelPage() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6 }}
-                    className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-sodium sm:text-xs"
+                    className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]"
                 >
                     Location scouting · {visited.length} shot, {upcoming.length} storyboarded
                 </motion.p>
@@ -35,7 +35,7 @@ export default function TravelPage() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.5, duration: 0.8 }}
-                    className="mt-6 max-w-xl font-serif text-lg text-reel-bone/70 sm:text-xl"
+                    className="mt-6 max-w-xl font-sans text-lg text-reel-bone/70 sm:text-xl"
                 >
                     Every film needs its locations. From my roots in Kerala to Manchester, across Europe and Southeast
                     Asia, with more scenes still on the storyboard.
@@ -46,7 +46,7 @@ export default function TravelPage() {
             </header>
 
             <div className="px-4 pb-4 pt-12 sm:px-[6vw]">
-                <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-bone/50 sm:text-xs">In the can</p>
+                <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">In the can</p>
                 <h2 className="mt-2 font-display text-[clamp(2.25rem,5vw,4.5rem)] italic leading-none text-reel-bone">
                     Places I&apos;ve shot
                 </h2>
@@ -54,7 +54,7 @@ export default function TravelPage() {
             <LocationStrip locations={visited} />
 
             <section className="px-4 pb-24 pt-20 sm:px-[6vw]" aria-label="Upcoming destinations">
-                <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-bone/50 sm:text-xs">Pre-production</p>
+                <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">Pre-production</p>
                 <h2 className="mb-10 mt-2 font-display text-[clamp(2.25rem,5vw,4.5rem)] italic leading-none text-reel-bone">
                     Up next
                 </h2>

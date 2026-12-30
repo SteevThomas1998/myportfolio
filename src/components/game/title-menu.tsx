@@ -3,7 +3,7 @@
 import type { KeyboardEvent } from "react"
 
 const item =
-    "group flex min-h-10 items-center gap-3 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone/85 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium sm:text-xs"
+    "group flex min-h-10 items-center gap-3 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/85 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium sm:text-[13px]"
 const cursor = (
     <span aria-hidden className="w-3 -translate-x-1 text-reel-sodium opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
         ▸

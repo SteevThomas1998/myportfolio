@@ -1,5 +1,6 @@
 "use client"
 
+import { GAME_NAME } from "@/lib/game/controls"
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -84,9 +85,9 @@ export function CommandPalette() {
                             <MapPin className="mr-2 h-4 w-4" />
                             Travel
                         </CommandItem>
-                        <CommandItem value="play game projectionist" onSelect={() => run(() => router.push("/"))}>
+                        <CommandItem value={`play game ${GAME_NAME}`} onSelect={() => run(() => router.push("/"))}>
                             <Gamepad2 className="mr-2 h-4 w-4" />
-                            Play The Projectionist
+                            Play {GAME_NAME}
                         </CommandItem>
                     </CommandGroup>
 

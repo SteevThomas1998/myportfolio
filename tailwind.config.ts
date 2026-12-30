@@ -18,8 +18,9 @@ const config: Config = {
 		},
 		extend: {
 			fontFamily: {
-				display: ['var(--font-display)', 'serif'],
-				serif: ['var(--font-serif)', 'Georgia', 'serif'],
+				display: ['var(--font-display)', 'Impact', 'sans-serif'],
+				sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+				pixel: ['var(--font-pixel)', 'ui-monospace', 'monospace'],
 				mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
 			},
 			colors: {

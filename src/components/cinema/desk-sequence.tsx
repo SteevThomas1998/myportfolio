@@ -17,7 +17,7 @@ function Beat({ p, beat }: { p: ReturnType<typeof useScroll>["scrollYProgress"];
     const y = useTransform(p, [beat.at[0], beat.at[3]], [40, -40])
     return (
         <motion.div style={{ opacity, y }} className="absolute inset-x-4 bottom-[18vh] text-center sm:inset-x-[10vw]">
-            <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.35em] text-reel-sodium sm:text-xs">{beat.sub}</p>
+            <p className="mb-4 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">{beat.sub}</p>
             <p className="text-balance font-display text-[clamp(2rem,5vw,4.5rem)] leading-[1.02] text-reel-bone">{beat.text}</p>
         </motion.div>
     )
@@ -124,7 +124,7 @@ export function DeskSequence() {
                     <Beat key={b.text} p={p} beat={b} />
                 ))}
 
-                <div className="absolute left-4 top-20 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/60 sm:left-[6vw] sm:text-xs">
+                <div className="absolute left-4 top-20 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:left-[6vw] sm:text-[13px]">
                     <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle" />
                     Rec <motion.span>{timecode}</motion.span>
                 </div>

@@ -9,7 +9,7 @@ import { onUnlock, trophies, unlock, type TrophyId } from "@/lib/game/progress"
 
 const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "KeyB", "KeyA"]
 
-/** Site-wide game layer: the walking projectionist, trophy pop-ups, and one old secret. */
+/** Site-wide game layer: the walking character, trophy pop-ups, and one old secret. */
 export function GameLayer() {
     const pathname = usePathname()
     const [queue, setQueue] = useState<TrophyId[]>([])
@@ -53,12 +53,12 @@ export function GameLayer() {
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: -40 }}
                             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                            className="reel-night flex items-center gap-4 border border-reel-sodium/50 bg-reel-ink/95 py-3 pl-4 pr-6 text-reel-bone"
+                            className="reel-night flex items-center gap-4 pixel pixel-hot bg-reel-ink/95 py-3 pl-4 pr-6 text-reel-bone"
                         >
                             <Trophy className="h-6 w-6 shrink-0 text-reel-sodium" aria-hidden />
                             <div>
                                 <p className="font-display text-xl leading-tight">{trophies[id].name}</p>
-                                <p className="font-serif text-sm text-reel-bone/70">
+                                <p className="font-sans text-sm text-reel-bone/70">
                                     <span className="sr-only">Trophy unlocked: </span>
                                     {id === "old-school" ? "You know the code" : trophies[id].how}
                                 </p>

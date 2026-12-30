@@ -1,5 +1,6 @@
 "use client"
 
+import { GAME_NAME } from "@/lib/game/controls"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useReducedMotion } from "framer-motion"
@@ -16,7 +17,7 @@ const LAUNCHER = 190
 const EDGE = 8
 
 /**
- * The projectionist runs along a rooftop at the foot of the window as the page
+ * Steev runs along a rooftop at the foot of the window as the page
  * scrolls, lighting its windows behind him. When the scrolling stops he ducks
  * behind the parapet, so he never sits on top of anything being read.
  * Press him to jump into the game, at this page's rooftop door if it has one.
@@ -109,8 +110,8 @@ export function Walker() {
                 ref={hero}
                 type="button"
                 tabIndex={shown ? 0 : -1}
-                aria-label={door ? `Play The Projectionist from the ${door.label} door` : "Play The Projectionist"}
-                title="Play The Projectionist"
+                aria-label={door ? `Play ${GAME_NAME} from the ${door.label} door` : `Play ${GAME_NAME}`}
+                title={`Play ${GAME_NAME}`}
                 onClick={() => (pathname === "/" ? window.scrollTo({ top: 0, behavior: "smooth" }) : router.push(door ? `/?roof=${door.href.slice(1)}` : "/"))}
                 className="walker-hero"
             >

@@ -49,24 +49,24 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
         <article className="px-4 pb-24 pt-10 sm:px-[6vw]">
             <Link
                 href="/blog"
-                className="group inline-flex items-center py-2 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone/55 transition-colors hover:text-reel-sodium"
+                className="group inline-flex items-center py-2 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/75 transition-colors hover:text-reel-sodium"
             >
                 <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-1" />
                 Director&apos;s notes
             </Link>
 
             <header className="mx-auto mt-10 max-w-3xl">
-                <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-reel-sodium sm:text-xs">
+                <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">
                     {post.date} · {minutes} min read
                 </p>
                 <h1 className="mt-4 font-display text-[clamp(2.25rem,6vw,4.75rem)] leading-[1.02] text-reel-bone">{post.title}</h1>
-                <p className="mt-5 font-serif text-xl italic text-reel-bone/65">{post.excerpt}</p>
-                <p className="mt-6 border-b border-reel-bone/10 pb-8 font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/45">
+                <p className="mt-5 font-sans text-xl italic text-reel-bone/65">{post.excerpt}</p>
+                <p className="mt-6 border-b border-reel-bone/10 pb-8 text-sm font-semibold text-reel-bone/75">
                     {post.tags.join(" · ")}
                 </p>
             </header>
 
-            <div className="prose prose-lg mx-auto mt-10 max-w-3xl font-serif prose-headings:font-display prose-headings:font-normal prose-h2:text-4xl prose-code:font-mono prose-code:before:content-none prose-code:after:content-none prose-pre:overflow-x-auto prose-img:w-full">
+            <div className="prose prose-lg mx-auto mt-10 max-w-3xl font-sans prose-headings:font-display prose-headings:font-normal prose-h2:text-4xl prose-code:font-mono prose-code:before:content-none prose-code:after:content-none prose-pre:overflow-x-auto prose-img:w-full">
                 <ReactMarkdown>{body}</ReactMarkdown>
             </div>
         </article>

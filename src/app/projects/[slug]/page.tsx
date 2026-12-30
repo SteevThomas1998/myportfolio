@@ -56,7 +56,7 @@ export default function ProjectDetailPage({ params }: Props) {
     const art = reelArt(project.slug)
     const [name, subtitle] = project.title.split(" — ")
     const shots = project.images?.length ? project.images : project.image ? [project.image] : []
-    const label = "font-mono text-[10px] uppercase tracking-[0.35em] text-reel-bone/50 sm:text-xs"
+    const label = "font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]"
 
     return (
         <div className="overflow-x-clip pb-24">
@@ -65,7 +65,7 @@ export default function ProjectDetailPage({ params }: Props) {
                     <Image src={art.poster} alt={`${project.title} key art`} fill priority sizes="100vw" className="object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-reel-page via-reel-page/30 to-transparent" />
                     <div className="absolute inset-x-4 bottom-6 sm:inset-x-[6vw]">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-reel-bone/70 sm:text-xs">
+                        <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/70 sm:text-[13px]">
                             Reel {art.number} · {art.reel.genre} · {art.reel.year}
                         </p>
                     </div>
@@ -75,7 +75,7 @@ export default function ProjectDetailPage({ params }: Props) {
             <div className="px-4 pt-10 sm:px-[6vw]">
                 <Link
                     href="/projects"
-                    className="group inline-flex items-center py-2 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone/55 transition-colors hover:text-reel-sodium"
+                    className="group inline-flex items-center py-2 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/75 transition-colors hover:text-reel-sodium"
                 >
                     <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-1" />
                     Filmography
@@ -83,11 +83,11 @@ export default function ProjectDetailPage({ params }: Props) {
 
                 <header className="mt-6 max-w-4xl">
                     {project.inDevelopment && (
-                        <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-sodium">In production</p>
+                        <p className="mb-3 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium">In production</p>
                     )}
                     <h1 className="font-display text-[clamp(2.75rem,8vw,7rem)] leading-[0.92] text-reel-bone">{name}</h1>
-                    {subtitle && <p className="mt-2 font-display text-2xl italic text-reel-bone/60 sm:text-3xl">{subtitle}</p>}
-                    <p className="mt-6 font-serif text-lg text-reel-bone/75 sm:text-xl">{art ? art.reel.logline : project.description}</p>
+                    {subtitle && <p className="mt-3 text-xl font-semibold text-reel-bone/75 sm:text-2xl">{subtitle}</p>}
+                    <p className="mt-6 font-sans text-lg text-reel-bone/75 sm:text-xl">{art ? art.reel.logline : project.description}</p>
                 </header>
 
                 <div className="mt-14 grid gap-14 lg:grid-cols-[2fr_1fr] lg:gap-16">
@@ -115,10 +115,10 @@ export default function ProjectDetailPage({ params }: Props) {
                             <section aria-label="The story" className="space-y-10">
                                 {art.reel.acts.map((act) => (
                                     <div key={act.label} className="grid gap-2 md:grid-cols-[10rem_1fr] md:gap-8">
-                                        <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-reel-sodium sm:text-xs">{act.label}</p>
+                                        <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">{act.label}</p>
                                         <div>
                                             <h2 className="font-display text-3xl leading-tight text-reel-bone">{act.heading}</h2>
-                                            <p className="mt-2 font-serif text-lg leading-relaxed text-reel-bone/70">{act.body}</p>
+                                            <p className="mt-2 font-sans text-lg leading-relaxed text-reel-bone/70">{act.body}</p>
                                         </div>
                                     </div>
                                 ))}
@@ -127,7 +127,7 @@ export default function ProjectDetailPage({ params }: Props) {
 
                         <section aria-label="About the project">
                             <p className={label}>Synopsis</p>
-                            <div className="mt-4 space-y-4 font-serif text-lg leading-relaxed text-reel-bone/75">
+                            <div className="mt-4 space-y-4 font-sans text-lg leading-relaxed text-reel-bone/75">
                                 {project.longDescription.split("\n\n").map((para, i) => (
                                     <p key={i}>{para}</p>
                                 ))}
@@ -138,7 +138,7 @@ export default function ProjectDetailPage({ params }: Props) {
                             <p className={label}>Key scenes</p>
                             <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
                                 {project.features.map((feature, index) => (
-                                    <li key={index} className="flex items-start gap-3 font-serif text-reel-bone/75">
+                                    <li key={index} className="flex items-start gap-3 font-sans text-reel-bone/75">
                                         <span className="mt-[0.7em] h-px w-4 shrink-0 bg-reel-sodium" />
                                         {feature}
                                     </li>
@@ -150,12 +150,12 @@ export default function ProjectDetailPage({ params }: Props) {
                     <aside className="space-y-10 lg:sticky lg:top-24 lg:self-start lg:border-l lg:border-reel-bone/10 lg:pl-10">
                         <div>
                             <p className={label}>Screenings</p>
-                            <div className="mt-4 flex flex-col gap-3">
+                            <div className="mt-4 flex flex-col gap-4">
                                 {project.liveLink && (
                                     <Link
                                         href={project.liveLink}
                                         target="_blank"
-                                        className="inline-flex items-center justify-center gap-2 bg-reel-sodium px-5 py-3.5 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-ink transition-opacity hover:opacity-85"
+                                        className="inline-flex items-center justify-center gap-2 pixel-btn pixel-go px-5 py-3.5 font-pixel text-xs uppercase tracking-[0.02em]"
                                     >
                                         <ExternalLink className="h-4 w-4" />
                                         Watch it live
@@ -165,7 +165,7 @@ export default function ProjectDetailPage({ params }: Props) {
                                     <Link
                                         href={project.githubLink}
                                         target="_blank"
-                                        className="inline-flex items-center justify-center gap-2 border border-reel-bone/25 px-5 py-3.5 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone transition-colors hover:border-reel-sodium hover:text-reel-sodium"
+                                        className="inline-flex items-center justify-center gap-2 pixel-btn px-5 py-3.5 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone hover:text-reel-sodium"
                                     >
                                         <Github className="h-4 w-4" />
                                         Source code
@@ -177,7 +177,7 @@ export default function ProjectDetailPage({ params }: Props) {
                             <p className={label}>Cast & crew</p>
                             <ul className="mt-4 space-y-1">
                                 {project.tags.map((tag) => (
-                                    <li key={tag} className="font-display text-xl text-reel-bone">
+                                    <li key={tag} className="text-lg font-semibold text-reel-bone">
                                         {tag}
                                     </li>
                                 ))}

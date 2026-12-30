@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Bodoni_Moda, Newsreader, JetBrains_Mono } from "next/font/google";
+import { Bungee, Chakra_Petch, JetBrains_Mono, Silkscreen } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
@@ -7,10 +7,12 @@ import { GameLayer } from "@/components/game/game-layer";
 import { RooftopReturn } from "@/components/game/rooftop-return";
 import { Analytics } from "@vercel/analytics/next";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const display = Bodoni_Moda({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-display" });
-const serif = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-serif" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+// Titles in a city sign face, reading text in a game menu face, labels in pixels
+const display = Bungee({ subsets: ["latin"], weight: "400", variable: "--font-display" });
+const body = Chakra_Petch({ subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"], variable: "--font-sans" });
+const pixel = Silkscreen({ subsets: ["latin"], weight: "400", variable: "--font-pixel" });
+// Code in blog posts only
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", preload: false });
 
 const siteDescription =
   "Steev Thomas, a full stack developer in Manchester building production web apps across JavaScript frameworks, Shopify, WordPress and the cloud.";
@@ -50,9 +52,9 @@ export default function RootLayout({
       <body
         className={cn(
           "min-h-screen bg-reel-page font-sans antialiased",
-          inter.variable,
           display.variable,
-          serif.variable,
+          body.variable,
+          pixel.variable,
           mono.variable
         )}
       >

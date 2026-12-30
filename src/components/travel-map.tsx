@@ -99,9 +99,9 @@ export function TravelMap() {
                                 <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-reel-sodium/60 motion-reduce:hidden" />
                             )}
                             <span
-                                className={`absolute top-0 -translate-y-1/2 whitespace-nowrap bg-reel-ink/85 px-1 py-0.5 font-mono text-[9px] uppercase leading-tight tracking-[0.2em] sm:text-[10px] ${
+                                className={`absolute top-0 -translate-y-1/2 whitespace-nowrap bg-reel-ink/85 px-1 py-0.5 font-pixel text-[10px] uppercase leading-tight tracking-[0.02em] sm:text-[11px] ${
                                     side === "right" ? "left-2.5 sm:left-3.5" : "right-2.5 text-right sm:right-3.5"
-                                } ${key ? "" : "hidden sm:block"} ${visited ? "text-reel-bone" : "text-reel-bone/60"}`}
+                                } ${key ? "" : "hidden sm:block"} ${visited ? "text-reel-bone" : "text-reel-bone/75"}`}
                             >
                                 {label}
                                 {key && <span className="block text-reel-sodium">{l.tag}</span>}
@@ -112,7 +112,7 @@ export function TravelMap() {
             </div>
 
             {/* Frame chrome */}
-            <figcaption className="pointer-events-none absolute inset-x-3 top-3 flex justify-between font-mono [&>span]:bg-reel-ink/85 [&>span]:px-1 [&>span]:py-0.5 text-[9px] uppercase tracking-[0.25em] text-reel-bone/55 sm:inset-x-4 sm:top-4 sm:text-[10px]">
+            <figcaption className="pointer-events-none absolute inset-x-3 top-3 flex justify-between font-pixel [&>span]:bg-reel-ink/85 [&>span]:px-1 [&>span]:py-0.5 text-[10px] uppercase tracking-[0.02em] text-reel-bone/75 sm:inset-x-4 sm:top-4 sm:text-[11px]">
                 <span>
                     <span className="text-reel-sodium">Fig. 01</span> — Location scout
                 </span>
@@ -122,7 +122,7 @@ export function TravelMap() {
                     </span>
                 )}
             </figcaption>
-            <div className="pointer-events-none absolute bottom-3 left-3 flex gap-4 bg-reel-ink/85 px-1 py-0.5 font-mono text-[9px] uppercase tracking-[0.25em] text-reel-bone/60 sm:bottom-4 sm:left-4 sm:text-[10px]">
+            <div className="pointer-events-none absolute bottom-3 left-3 flex gap-4 bg-reel-ink/85 px-1 py-0.5 font-pixel text-[10px] uppercase tracking-[0.02em] text-reel-bone/75 sm:bottom-4 sm:left-4 sm:text-[11px]">
                 <span className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-reel-sodium" />
                     Shot

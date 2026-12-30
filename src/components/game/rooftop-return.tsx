@@ -21,12 +21,12 @@ export function RooftopReturn() {
             <div className="relative flex flex-col gap-8 px-4 pt-14 sm:flex-row sm:items-end sm:justify-between sm:px-[6vw]">
                 <div className="sm:pb-14">
                     <h2 className="font-display text-[clamp(2.25rem,5vw,4.5rem)] italic leading-none">There&apos;s a way up.</h2>
-                    <p className="mt-3 max-w-md font-serif text-lg text-reel-bone/80">
+                    <p className="mt-3 max-w-md font-sans text-lg text-reel-bone/80">
                         This page has a door on the rooftops of the home page. Step through and carry on from there.
                     </p>
                     <Link
                         href={`/?roof=${door.href.slice(1)}`}
-                        className="mt-6 inline-flex min-h-12 items-center border border-reel-sodium px-6 font-mono text-xs uppercase tracking-[0.2em] text-reel-sodium outline-none hover:bg-reel-sodium hover:text-reel-ink focus-visible:bg-reel-sodium focus-visible:text-reel-ink"
+                        className="mt-6 inline-flex pixel-btn pixel-hot min-h-12 items-center bg-reel-ink/85 px-6 pb-1 font-pixel text-[13px] uppercase tracking-[0.02em] text-reel-sodium hover:text-reel-bone"
                     >
                         Climb to the rooftop
                     </Link>

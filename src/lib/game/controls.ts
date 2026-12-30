@@ -1,0 +1,46 @@
+// How the game is played, in one place: the guide in the assistant panel shows
+// it, and the assistant itself is told it (app/api/chat/route.ts).
+
+export const GAME_NAME = "Blackout Run"
+
+/** Sent on window: open the guide, or pause a run while a panel is open over it */
+export const HOW_TO_PLAY = "game:how-to-play"
+export const PAUSE_GAME = "game:pause"
+
+export const GOAL =
+    "You're Steev Thomas, and Manchester has lost its power. Cross the rooftops and switch the four cinemas back on. Each one shows a project."
+
+export const STEPS = [
+    "Two or three bugs guard each cinema, and they shoot first. Jump the static or answer with your light beam. Three hits fix a bug.",
+    "Once the bugs are gone, use the projector to light the screen and read the project's story.",
+    "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
+    "Fall or lose all three lights and it's another take, from the same roof.",
+]
+
+export type Device = "Keyboard" | "Touch" | "Gamepad"
+
+/** What each control does. Keys that do the same job sit side by side. */
+export const CONTROLS: Record<Device, { does: string; keys: string[] }[]> = {
+    Keyboard: [
+        { does: "Run", keys: ["←", "→", "A", "D"] },
+        { does: "Jump", keys: ["Space", "↑", "W"] },
+        { does: "Light beam", keys: ["F", "J", "Click"] },
+        { does: "Use", keys: ["E"] },
+        { does: "Pause", keys: ["P", "Esc"] },
+    ],
+    Touch: [
+        { does: "Run", keys: ["←", "→"] },
+        { does: "Jump", keys: ["↑"] },
+        { does: "Light beam", keys: ["☀"] },
+        { does: "Use", keys: ["Tap the prompt"] },
+    ],
+    Gamepad: [
+        { does: "Run", keys: ["Stick", "D-pad"] },
+        { does: "Jump", keys: ["A"] },
+        { does: "Light beam", keys: ["X", "RT"] },
+        { does: "Use", keys: ["B", "Y"] },
+        { does: "Pause", keys: ["Start"] },
+    ],
+}
+
+export const TIPS = "Hold jump to go higher. If you'd rather not fight, choose Just explore and the bugs stay away."

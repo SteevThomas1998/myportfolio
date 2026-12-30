@@ -22,7 +22,7 @@ export function SceneHeader({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6 }}
-                    className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-sodium sm:text-xs"
+                    className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]"
                 >
                     {kicker}
                 </motion.p>
@@ -41,7 +41,7 @@ export function SceneHeader({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ delay: 0.5, duration: 0.8 }}
-                        className="mt-6 max-w-2xl font-serif text-lg text-reel-bone/70 sm:text-xl"
+                        className="mt-6 max-w-2xl font-sans text-lg text-reel-bone/70 sm:text-xl"
                     >
                         {lede}
                     </motion.div>
@@ -65,7 +65,7 @@ export function SceneHeader({
 export function SectionTitle({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="mb-10">
-            <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-bone/50 sm:text-xs">{label}</p>
+            <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">{label}</p>
             <h2 className="mt-2 font-display text-[clamp(2.25rem,5vw,4.5rem)] italic leading-none text-reel-bone">{children}</h2>
         </div>
     )

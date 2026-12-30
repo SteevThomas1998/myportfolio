@@ -94,9 +94,10 @@
 :root {
   --reel-ink: 244 238 227;
   --reel-bone: 28 22 18;
-  --reel-sodium: 190 78 18;
+  --reel-sodium: 172 66 10;
   --reel-page: 244 238 227;
   --reel-film: 22 20 18;
+  --reel-line: 150 136 118;
   --reel-grain-blend: multiply;
   --reel-grain-opacity: 0.07;
   --reel-vignette: 0.45;
@@ -107,6 +108,7 @@
   --reel-sodium: 255 138 61;
   --reel-page: 7 8 12;
   --reel-film: 13 14 19;
+  --reel-line: 112 108 104;
   --reel-grain-blend: overlay;
   --reel-grain-opacity: 0.09;
   --reel-vignette: 0.85;
@@ -116,6 +118,7 @@
   --reel-ink: 7 8 12;
   --reel-bone: 239 231 218;
   --reel-sodium: 255 138 61;
+  --reel-line: 112 108 104;
   --reel-vignette: 0.85;
 }
 
@@ -310,7 +313,7 @@ html[data-stage] .trophy-toast {
     radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.55) 100%);
 }
 
-/* The projectionist who follows the scroll (components/game/walker.tsx) */
+/* The character who follows the scroll (components/game/walker.tsx) */
 .walker {
   --roof: 22px;
   position: fixed;
@@ -411,4 +414,97 @@ html[data-stage] .trophy-toast {
   height: clamp(130px, 25svh, 260px);
   aspect-ratio: 352 / 384;
   background: url(/cinema/game/projectionist.webp) 0 0 / 600% 300% no-repeat;
+}
+
+/* ── Game type and controls ─────────────────────────────────────── */
+/* The title face is all capitals and very wide, so it is drawn at about 70% of
+   the size asked for. It has no italic: words picked out in a title change
+   colour instead of slanting. */
+.font-display,
+.cinema .prose :is(h1, h2, h3, h4) {
+  font-size-adjust: var(--title-size, 0.5);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  overflow-wrap: break-word;
+}
+.font-display .italic {
+  font-style: normal;
+  color: rgb(var(--reel-sodium));
+}
+.font-pixel {
+  font-style: normal;
+}
+
+/* His name: a painted rooftop sign with brick-red sides */
+.game-title {
+  text-shadow:
+    0 0.025em 0 #c4622a,
+    0 0.05em 0 #a94f20,
+    0 0.075em 0 #7d3817,
+    0 0.12em 0.02em rgb(7 8 12 / 0.75),
+    0 0.1em 0.5em rgb(7 8 12 / 0.6);
+}
+.game-title .italic {
+  color: #ffb070;
+}
+
+/* Stepped pixel corners, drawn with four hard shadows instead of a border */
+.pixel {
+  --line: rgb(var(--reel-line));
+  border-width: 0;
+  border-radius: 0;
+  box-shadow: 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line);
+}
+/* Framed pictures light up with their link */
+.pixel-hot,
+.group:is(:hover, :focus-visible) .pixel {
+  --line: rgb(var(--reel-sodium));
+}
+/* Buttons have a thick lower edge, and sink when pressed */
+.pixel-btn {
+  --line: rgb(var(--reel-line));
+  --edge: rgb(0 0 0 / 0.35);
+  border-width: 0;
+  border-radius: 0;
+  box-shadow:
+    0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line),
+    inset 0 -4px 0 0 var(--edge);
+  transition-duration: 0.12s;
+}
+.pixel-btn.pixel-hot {
+  --line: rgb(var(--reel-sodium));
+}
+.pixel-btn:is(:hover, :focus-visible) {
+  --line: rgb(var(--reel-sodium));
+}
+.pixel-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line),
+    inset 0 4px 0 0 var(--edge);
+}
+.pixel-btn:focus-visible {
+  outline: 3px solid rgb(var(--reel-bone));
+  outline-offset: 5px;
+}
+/* The main action: solid orange with a dark outline */
+.pixel-go {
+  --edge: rgb(120 48 8 / 0.55);
+  background-color: rgb(var(--reel-sodium));
+  color: rgb(var(--reel-page));
+}
+.reel-night .pixel-go,
+.reel-night.pixel-go {
+  color: rgb(7 8 12);
+}
+.pixel-btn.pixel-go,
+.pixel-btn.pixel-go:is(:hover, :focus-visible) {
+  --line: rgb(var(--reel-bone));
+}
+.pixel-btn.pixel-go:hover {
+  filter: brightness(1.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-btn:active { transform: none; }
 }
