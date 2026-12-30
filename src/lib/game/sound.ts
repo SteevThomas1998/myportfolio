@@ -1,13 +1,13 @@
 // Music is a Higgsfield track; the effects are synthesised. Both run through
 // Web Audio: iPhones ignore the volume of an <audio> element.
 
-const MUSIC = "/cinema/game/night-shift.m4a"
+const MUSIC = "/cinema/game/blackout-run.m4a"
 const MUSIC_GAIN = 0.32
 /** Lifts the effects clear of the music */
 const EFFECTS_GAIN = 1.7
-// The file repeats after 50s and runs a little over, so looping inside it
+// 28 bars at 140 bpm: the file repeats after 48s and runs a little over, so looping inside it
 // skips the silence encoders pad onto the ends
-const LOOP = { start: 0.25, end: 50.25 }
+const LOOP = { start: 0.25, end: 48.25 }
 
 export function createSound() {
     let ctx: AudioContext | null = null
