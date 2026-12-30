@@ -85,7 +85,7 @@ export function CommandPalette() {
                             <MapPin className="mr-2 h-4 w-4" />
                             Travel
                         </CommandItem>
-                        <CommandItem value="play game projectionist" onSelect={() => run(openGame)}>
+                        <CommandItem value="play game projectionist" onSelect={() => run(() => openGame())}>
                             <Gamepad2 className="mr-2 h-4 w-4" />
                             Play The Projectionist
                         </CommandItem>

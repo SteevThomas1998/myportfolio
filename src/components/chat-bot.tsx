@@ -56,7 +56,7 @@ export function ChatBot() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 16 }}
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                        className="fixed bottom-20 right-4 z-50 flex h-[min(520px,calc(100svh-7rem))] w-[min(380px,calc(100vw-2rem))] flex-col border border-reel-bone/15 bg-reel-ink/95 text-reel-bone shadow-[0_30px_80px_-20px_rgb(0_0_0/0.6)] backdrop-blur-xl"
+                        className="fixed bottom-24 right-4 z-50 flex h-[min(520px,calc(100svh-8rem))] w-[min(380px,calc(100vw-2rem))] flex-col border border-reel-bone/15 bg-reel-ink/95 text-reel-bone shadow-[0_30px_80px_-20px_rgb(0_0_0/0.6)] backdrop-blur-xl"
                     >
                         {/* Slate header */}
                         <div className="flex items-start justify-between border-b border-reel-bone/15 px-5 py-4">
@@ -167,12 +167,12 @@ export function ChatBot() {
                 onClick={() => setIsOpen(!isOpen)}
                 aria-expanded={isOpen}
                 aria-label={isOpen ? "Close AI assistant" : "Open AI assistant"}
-                className="group fixed bottom-4 right-4 z-50 flex h-12 items-center gap-3 border border-reel-bone/20 bg-reel-ink/85 pl-3 pr-4 text-reel-bone shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md hover:border-reel-sodium"
+                className="group fixed bottom-8 right-4 z-50 flex h-12 items-center gap-3 border border-reel-bone/20 bg-reel-ink/85 pl-3 pr-4 text-reel-bone shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md hover:border-reel-sodium"
             >
                 <span className="relative flex h-7 w-7 items-center justify-center bg-reel-sodium text-reel-page">
                     {isOpen ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-                    {!isOpen && !reduce && (
-                        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-ping rounded-full bg-reel-sodium" aria-hidden />
+                    {!isOpen && (
+                        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-ping rounded-full bg-reel-sodium motion-reduce:hidden" aria-hidden />
                     )}
                 </span>
                 <span className="flex flex-col items-start leading-none">

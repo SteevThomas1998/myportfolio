@@ -1,12 +1,13 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import { useReducedMotion } from "framer-motion"
 import { ArrowLeft, ArrowRight, ArrowUp, Pause, Volume2, VolumeX, X } from "lucide-react"
-import { createGame, loadArt, type Game, type GameEvent } from "@/lib/game/engine"
-import { cinemas, skills } from "@/lib/game/level"
+import { createGame, loadArt, type Game, type GameEvent, type Spot } from "@/lib/game/engine"
+import { cinemas, doors, skills } from "@/lib/game/level"
 import { createSound, type Sound } from "@/lib/game/sound"
 import { getProgress, setProgress, unlock, useProgress } from "@/lib/game/progress"
 import { cn } from "@/lib/utils"
@@ -49,9 +50,11 @@ function Key({ children }: { children: ReactNode }) {
 /**
  * The Projectionist: a playable scene. Run the rooftops in a power cut and
  * switch on four rooftop cinemas, each showing one of the home page reels.
- * Fills the screen as a dialog; `onClose` hands back to the page.
+ * Rooftop doors lead to the site's pages. Fills the screen as a dialog;
+ * `onClose` hands back to the page. With `startAt` it skips the title screen.
  */
-export function Projectionist({ onClose }: { onClose: () => void }) {
+export function Projectionist({ onClose, startAt }: { onClose: () => void; startAt?: number }) {
+    const router = useRouter()
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const game = useRef<Game | null>(null)
     const art = useRef<Awaited<ReturnType<typeof loadArt>> | null>(null)
@@ -62,7 +65,8 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
     const held = useRef({ keys: new Set<Control>(), touch: new Set<Control>(), pad: new Set<Control>() })
     const [phase, setPhase] = useState<Phase>("title")
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
-    const [near, setNear] = useState<number | null>(null)
+    const [near, setNear] = useState<Spot | null>(null)
+    const [leaving, setLeaving] = useState<string | null>(null)
     const [slate, setSlate] = useState(0)
     const progress = useProgress()
     const calm = !!useReducedMotion()
@@ -101,7 +105,12 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
         const saved = getProgress()
         if (e.type === "jump") s?.jump()
         else if (e.type === "land") s?.land()
-        else if (e.type === "near") setNear(e.index)
+        else if (e.type === "near") setNear(e.at)
+        else if (e.type === "door") {
+            s?.door()
+            game.current?.pause()
+            setLeaving(doors[e.index].href)
+        }
         else if (e.type === "fall") {
             s?.fall()
             setProgress({ takes: saved.takes + 1 })
@@ -134,16 +143,36 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
         setPhase("playing")
     }, [])
 
-    const start = useCallback((fresh: boolean) => {
+    const start = useCallback((fresh: boolean, from?: number) => {
         if (!art.current || !canvasRef.current) return
         if (fresh) setProgress({ lit: [], skills: [], takes: 1, x: null })
         const { lit, skills: found, x } = getProgress()
+        setLeaving(null)
         game.current?.destroy()
         setNear(null)
-        game.current = createGame({ canvas: canvasRef.current, art: art.current, lit, skills: found, x, calm, onEvent })
+        game.current = createGame({ canvas: canvasRef.current, art: art.current, lit, skills: found, x: from ?? x, calm, onEvent })
         unlock("opening-night")
         resume()
     }, [calm, onEvent, resume])
+
+    // Coming up through a door from one of the pages
+    const arrived = useRef(false)
+    useEffect(() => {
+        if (startAt === undefined || status !== "ready" || arrived.current) return
+        arrived.current = true
+        start(false, startAt)
+    }, [startAt, status, start])
+
+    // Through a door: fade out, then on to the page
+    useEffect(() => {
+        if (!leaving) return
+        router.prefetch(leaving)
+        const t = setTimeout(() => {
+            router.push(leaving)
+            onClose()
+        }, calm ? 0 : 450)
+        return () => clearTimeout(t)
+    }, [leaving, router, onClose, calm])
 
     const pause = useCallback(() => {
         game.current?.pause()
@@ -162,6 +191,7 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
         if (phase !== "playing") return
         const down = (e: KeyboardEvent) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return
+            sound.current?.wake()
             // Space and Enter still press whatever button or link has focus
             const onControl = (e.target as HTMLElement).closest?.("a, button")
             const control = KEYS[e.code]
@@ -234,7 +264,8 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
         }
     }
 
-    const reel = near === null ? null : cinemas[near].reel
+    const reel = near?.kind === "cinema" ? cinemas[near.index].reel : null
+    const door = near?.kind === "door" ? doors[near.index] : null
     const nearLit = !!reel && progress.lit.includes(reel.slug)
     const pad = "pointer-events-auto flex h-16 w-16 touch-none select-none items-center justify-center border border-reel-bone/30 bg-reel-ink/60 text-reel-bone active:border-reel-sodium active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/75 hover:text-reel-sodium"
@@ -244,6 +275,7 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
             <Dialog.Portal>
                 <Dialog.Content
                     aria-describedby={undefined}
+                    onPointerDown={() => sound.current?.wake()}
                     onEscapeKeyDown={(e) => {
                         if (phase === "title" || phase === "finale") return
                         e.preventDefault()
@@ -282,9 +314,9 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
                     )}
 
                     {/* At a projector: switch it on, then read about what's showing */}
-                    {phase === "playing" && reel && (
+                    {phase === "playing" && (reel || door) && !leaving && (
                         <div className="absolute inset-x-4 bottom-28 mx-auto max-w-2xl [@media(max-height:480px)]:!bottom-5 [@media(max-height:480px)]:!max-w-[22rem] [@media(pointer:fine)]:bottom-6" aria-live="polite">
-                            {nearLit ? (
+                            {reel && nearLit ? (
                                 <div className="flex flex-col gap-3 border border-reel-bone/20 bg-reel-ink/85 p-4 duration-500 animate-in fade-in slide-in-from-bottom-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:p-5 [@media(max-height:480px)]:!items-center [@media(max-height:480px)]:!p-3">
                                     <div>
                                         <p className="font-display text-2xl leading-none sm:text-3xl">{reel.title}</p>
@@ -307,7 +339,7 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
                                     className={cn(mono, "mx-auto flex min-h-12 items-center gap-3 border border-reel-sodium bg-reel-ink/85 px-5 text-reel-bone hover:text-reel-sodium")}
                                 >
                                     <span className="hidden [@media(pointer:fine)]:inline"><Key>E</Key></span>
-                                    Switch on the projector
+                                    {door ? `Go in to ${door.label}` : "Switch on the projector"}
                                 </button>
                             )}
                         </div>
@@ -332,7 +364,7 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
                     )}
 
                     {/* Title screen */}
-                    {phase === "title" && (
+                    {phase === "title" && startAt === undefined && (
                         <div className="absolute inset-0 overflow-y-auto bg-cover bg-[position:78%_center] sm:bg-center" style={{ backgroundImage: "url(/cinema/game/keyart.webp)" }}>
                             <div className="flex min-h-full flex-col justify-between bg-gradient-to-r from-reel-ink/90 via-reel-ink/50 to-transparent p-6 pt-20 sm:p-[6vw]">
                                 <div>
@@ -369,6 +401,19 @@ export function Projectionist({ onClose }: { onClose: () => void }) {
                             </div>
                         </div>
                     )}
+
+                    {/* On the stairs up from a page, while the rooftops load */}
+                    {phase === "title" && startAt !== undefined && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
+                            <p className="font-display text-4xl italic sm:text-6xl">
+                                {status === "error" ? "The door is stuck." : "Climbing to the roof…"}
+                            </p>
+                            {status === "error" && <MenuButton onClick={load}>Try again</MenuButton>}
+                        </div>
+                    )}
+
+                    {/* Down through a door */}
+                    {leaving && <div className="absolute inset-0 bg-reel-ink duration-500 animate-in fade-in" />}
 
                     {/* Intermission */}
                     {phase === "paused" && (

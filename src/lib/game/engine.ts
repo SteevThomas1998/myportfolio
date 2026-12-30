@@ -1,4 +1,4 @@
-import { buildings, cinemas, FACADE_RATIO, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
+import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
 import { respawn, spawn, step, STEP, type Input } from "./physics"
 
 const ART = {
@@ -10,6 +10,7 @@ const ART = {
     narrow: "/cinema/game/narrow.webp",
     screen: "/cinema/game/screen.webp",
     projector: "/cinema/game/projector.webp",
+    door: "/cinema/game/door.webp",
     reel: "/cinema/game/reel.webp",
     hero: "/cinema/game/projectionist.webp",
 }
@@ -36,8 +37,14 @@ export type GameEvent =
     | { type: "jump" | "land" | "fall" | "finale" }
     | { type: "skill"; name: string }
     | { type: "lit"; index: number }
-    /** The cinema the player is standing at, or null */
-    | { type: "near"; index: number | null }
+    /** What the player is standing at, if anything */
+    | { type: "near"; at: Spot | null }
+    | { type: "door"; index: number }
+
+export interface Spot {
+    kind: "cinema" | "door"
+    index: number
+}
 
 interface Options {
     canvas: HTMLCanvasElement
@@ -57,6 +64,7 @@ const AIR = 12
 const HERO_H = 168
 
 const SCREEN_H = (SCREEN_W * 942) / 900
+const DOOR_H = (DOOR_W * 555) / 620
 /** Picture area inside the screen frame, as shares of its size */
 const PANEL = { x: 0.03, y: 0.047, w: 0.94, h: 0.51 }
 /** Countdown leader before the picture appears */
@@ -72,7 +80,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
     const pops: { x: number; y: number; text: string; age: number }[] = []
     const rain = Array.from({ length: calm ? 0 : 130 }, () => ({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.6 }))
 
-    let near: number | null = null
+    let near: Spot | null = null
     let finale = litFor.every((t) => t !== null) ? -1 : 0
     let power = litFor.filter((t) => t !== null).length / cinemas.length
     let time = 0
@@ -86,9 +94,11 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
     const baseView = () => (portrait() ? 1080 : 900)
 
     function interact() {
-        if (near === null || litFor[near] !== null) return
-        litFor[near] = 0
-        onEvent({ type: "lit", index: near })
+        if (!near) return
+        if (near.kind === "door") return onEvent({ type: "door", index: near.index })
+        if (litFor[near.index] !== null) return
+        litFor[near.index] = 0
+        onEvent({ type: "lit", index: near.index })
     }
 
     function tick(dt: number) {
@@ -114,11 +124,13 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         for (const p of pops) p.age += dt
         if (pops.length && pops[0].age > 1.6) pops.shift()
 
-        const at = cinemas.findIndex((c) => Math.abs(player.x - c.projectorX - 40) < 130 && Math.abs(player.y - c.y) < 160)
-        const nowNear = at === -1 ? null : at
-        if (nowNear !== near) {
-            near = nowNear
-            onEvent({ type: "near", index: near })
+        const cinema = cinemas.findIndex((c) => Math.abs(player.x - c.projectorX - 40) < 130 && Math.abs(player.y - c.y) < 160)
+        const door = doors.findIndex((d) => Math.abs(player.x - d.x) < 95 && Math.abs(player.y - d.y) < 160)
+        const kind = cinema !== -1 ? "cinema" : door !== -1 ? "door" : null
+        const index = kind === "cinema" ? cinema : door
+        if (kind !== (near?.kind ?? null) || (near && index !== near.index)) {
+            near = kind && { kind, index }
+            onEvent({ type: "near", at: near })
         }
 
         litFor.forEach((t, i) => {
@@ -136,7 +148,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         shake = Math.max(0, shake - dt)
 
         // On narrow views, pull back at a lit screen to frame the whole picture
-        const framed = near !== null && litFor[near] !== null ? cinemas[near] : null
+        const framed = near?.kind === "cinema" && litFor[near.index] !== null ? cinemas[near.index] : null
         const span = SCREEN_W + 330
         const wide = framed ? Math.max(1, span / ((baseView() * canvas.width) / canvas.height)) : 1
         cam.zoom += (wide - cam.zoom) * Math.min(1, dt * 3)
@@ -258,6 +270,32 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
         ctx.globalCompositeOperation = "source-over"
     }
 
+    function drawDoor(i: number) {
+        const d = doors[i]
+        const left = d.x - DOOR_W / 2
+        const top = d.y - DOOR_H + 3
+        ctx.drawImage(art.door, left, top, DOOR_W, DOOR_H)
+        ctx.fillStyle = `rgba(5,8,16,${0.34 - power * 0.24})`
+        ctx.fillRect(left + 6, top, DOOR_W - 12, DOOR_H)
+        // Light from the window and over the sign, brighter as you walk up
+        const here = near?.kind === "door" && near.index === i
+        const pulse = (here ? 0.38 : 0.26) + (calm ? 0 : Math.sin(time * 2.6 + i) * 0.05)
+        ctx.globalCompositeOperation = "lighter"
+        for (const [y, r] of [[top + DOOR_H * 0.55, 90], [top + DOOR_H * 0.18, 130]]) {
+            const glow = ctx.createRadialGradient(d.x, y, 4, d.x, y, r)
+            glow.addColorStop(0, `rgba(255,190,110,${pulse})`)
+            glow.addColorStop(1, "rgba(255,138,61,0)")
+            ctx.fillStyle = glow
+            ctx.fillRect(d.x - r, y - r, r * 2, r * 2)
+        }
+        ctx.globalCompositeOperation = "source-over"
+        ctx.fillStyle = here ? "#ffd9a8" : "#e9d9bf"
+        ctx.font = `600 32px "JetBrains Mono", ui-monospace, monospace`
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.fillText(d.label.toUpperCase(), d.x, top + DOOR_H * 0.272)
+    }
+
     function drawHero() {
         const moving = Math.abs(player.vx) > 40
         const frame = !player.grounded ? AIR : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
@@ -346,6 +384,10 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
 
         cinemas.forEach((c, i) => {
             if (seen(c.projectorX, SCREEN_W + 220, 600)) drawScreen(i)
+        })
+
+        doors.forEach((d, i) => {
+            if (seen(d.x, 0, DOOR_W)) drawDoor(i)
         })
 
         for (const k of skills) {

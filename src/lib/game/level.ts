@@ -65,3 +65,15 @@ const pickups: { name: string; roof: number; at: number; up: number }[] = [
 export const skills = pickups.map(({ name, roof, at, up }) => ({ name, x: buildings[roof].x + at, y: buildings[roof].y - up }))
 
 export const START_X = 180
+
+/** Rooftop doors to the site's pages, and the way back up from each of them. */
+export const DOOR_W = 330
+export const doors = [
+    { href: "/about", label: "About", roof: 1, at: 640 },
+    { href: "/projects", label: "Projects", roof: 3, at: 455 },
+    { href: "/travel", label: "Travel", roof: 5, at: 580 },
+    { href: "/blog", label: "Blog", roof: 6, at: 650 },
+].map(({ href, label, roof, at }) => ({ href, label, x: buildings[roof].x + at, y: buildings[roof].y }))
+
+/** The door for a page, including the pages beneath it such as a single project. */
+export const doorFor = (path: string) => doors.find((d) => path === d.href || path.startsWith(`${d.href}/`))

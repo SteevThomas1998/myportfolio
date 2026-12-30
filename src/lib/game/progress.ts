@@ -93,10 +93,13 @@ export function useProgress() {
     return useSyncExternalStore(subscribe, getProgress, () => EMPTY)
 }
 
-// Opening the game from anywhere: hero menu, home section, command palette
+// Opening the game from anywhere: hero menu, home section, command palette,
+// the walking projectionist, and the rooftop doors
 const OPEN = "projectionist:open"
-export const openGame = () => window.dispatchEvent(new Event(OPEN))
-export function onOpenGame(listener: () => void) {
-    window.addEventListener(OPEN, listener)
-    return () => window.removeEventListener(OPEN, listener)
+/** With `x`, skips the title screen and starts there, such as at a rooftop door */
+export const openGame = (x?: number) => window.dispatchEvent(new CustomEvent(OPEN, { detail: x }))
+export function onOpenGame(listener: (x?: number) => void) {
+    const handle = (e: Event) => listener((e as CustomEvent<number | undefined>).detail)
+    window.addEventListener(OPEN, handle)
+    return () => window.removeEventListener(OPEN, handle)
 }

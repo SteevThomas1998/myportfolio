@@ -136,6 +136,8 @@ export const allProjects: Project[] = [
             "The Projectionist, a playable scene with four rooftop cinemas to light",
             "Custom canvas engine with fixed-step physics and saved progress",
             "Keyboard, touch and gamepad controls",
+            "Rooftop doors that lead from the game to the site's pages and back",
+            "A small projectionist who runs along with the scroll",
             "Scroll-driven film scenes built with Framer Motion",
             "Daybreak and dusk versions of the city, swapped with the theme",
             "Ten trophies hidden around the site",

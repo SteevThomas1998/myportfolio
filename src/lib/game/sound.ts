@@ -60,6 +60,14 @@ export function createSound() {
             void ctx.resume()
         },
         pause: () => void ctx?.suspend(),
+        /** Some browsers only allow sound from inside a press, so retry on each one */
+        wake() {
+            if (on && ctx && ctx.state !== "running") void ctx.resume()
+        },
+        door: () => {
+            tone(140, 90, 0.18, 0.09, "triangle")
+            tone(90, 55, 0.3, 0.12, "sine", 0.2)
+        },
         jump: () => tone(190, 340, 0.16, 0.07, "triangle"),
         land: () => tone(110, 48, 0.12, 0.16),
         fall: () => tone(420, 70, 0.5, 0.08, "triangle"),

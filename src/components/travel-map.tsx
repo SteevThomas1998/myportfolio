@@ -95,8 +95,8 @@ export function TravelMap() {
                                     visited ? "h-2 w-2 bg-reel-sodium sm:h-2.5 sm:w-2.5" : "h-2 w-2 border border-reel-bone/70 bg-reel-ink sm:h-2.5 sm:w-2.5"
                                 }`}
                             />
-                            {key && !reduce && (
-                                <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-reel-sodium/60" />
+                            {key && (
+                                <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-reel-sodium/60 motion-reduce:hidden" />
                             )}
                             <span
                                 className={`absolute top-0 -translate-y-1/2 whitespace-nowrap bg-reel-ink/85 px-1 py-0.5 font-mono text-[9px] uppercase leading-tight tracking-[0.2em] sm:text-[10px] ${

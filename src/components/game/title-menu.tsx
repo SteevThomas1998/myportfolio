@@ -24,7 +24,7 @@ export function TitleMenu() {
 
     return (
         <nav aria-label="Main menu" onKeyDown={onKeyDown} className="-ml-6 grid shrink-0 grid-cols-2 gap-x-6 sm:ml-0 sm:grid-cols-1">
-            <button type="button" onClick={openGame} className={item}>{cursor}Play the scene</button>
+            <button type="button" onClick={() => openGame()} className={item}>{cursor}Play the scene</button>
             <a href="#work" className={item}>{cursor}Select a reel</a>
             <a href="#credits" className={item}>{cursor}Roll credits</a>
             <a href="#contact" className={item}>{cursor}Get in touch</a>
