@@ -119,21 +119,29 @@ export const allProjects: Project[] = [
         ]
     },
     {
-        title: "Portfolio Website",
+        title: "Portfolio Website — A Film You Can Play",
         slug: "portfolio-website",
-        description: "This portfolio — built with Next.js, Tailwind CSS, Shadcn UI, and Framer Motion with a VS Code-style command palette.",
-        longDescription: "The site you are on right now. A modern developer portfolio built with Next.js 14 App Router, Tailwind CSS, and Shadcn UI. Features include a ⌘K command palette for instant navigation, Framer Motion animations, dark/light mode, an interactive tech stack radar chart, a contact form with email integration, and full responsiveness across all devices.",
-        tags: ["Next.js", "TypeScript", "Tailwind CSS", "Shadcn UI", "Framer Motion"],
+        description: "This site: a developer portfolio told as a film set in Manchester, with a playable rooftop scene where every cinema screen shows a real project.",
+        longDescription: "The site you are on right now. It treats a portfolio as a film: an opening title over the Manchester skyline, a loft scene scrubbed frame by frame as you scroll, case studies told in three acts, and skills that roll as end credits. Switching between light and dark moves the whole city from daybreak to dusk.\n\nThe centrepiece is The Projectionist, a small platform game. The power is out across Manchester, and you run the rooftops switching on four cinema screens, each showing one of the projects here. It runs on a hand-written canvas engine with fixed-step physics, and plays with a keyboard, touch or a gamepad. It only downloads when someone presses play, so the rest of the site stays quick.\n\nThe artwork, footage and music were made with Higgsfield, then prepared for the web in code. The character's run started as a green-screen clip that was keyed, trimmed to a clean 17-frame loop and packed into a sprite sheet. The skyline exists as two matching plates, lights on and lights off, so the city can come back to life as you play.",
+        tags: ["Next.js", "TypeScript", "Tailwind CSS", "Framer Motion", "Canvas"],
         link: "/projects/portfolio-website",
         githubLink: "https://github.com/SteevThomas1998/myportfolio",
-        image: "/images/projects/portfolio.png",
+        image: "/images/projects/portfolio-home.webp",
+        images: [
+            "/images/projects/portfolio-home.webp",
+            "/images/projects/portfolio-game.webp",
+            "/images/projects/portfolio-reels.webp",
+        ],
         features: [
-            "⌘K Command palette for instant navigation",
-            "Next.js 14 App Router with TypeScript",
-            "Framer Motion entrance and scroll animations",
-            "Dark / light mode with system detection",
-            "Interactive tech stack radar chart (Recharts)",
-            "Contact form with Resend email integration"
+            "The Projectionist, a playable scene with four rooftop cinemas to light",
+            "Custom canvas engine with fixed-step physics and saved progress",
+            "Keyboard, touch and gamepad controls",
+            "Scroll-driven film scenes built with Framer Motion",
+            "Daybreak and dusk versions of the city, swapped with the theme",
+            "Ten trophies hidden around the site",
+            "⌘K command palette and an AI assistant that answers questions about my work",
+            "Calmer version for visitors who prefer reduced motion",
+            "Contact form with reCAPTCHA and Resend email"
         ]
     },
     {

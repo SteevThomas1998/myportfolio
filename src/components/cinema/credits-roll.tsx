@@ -1,7 +1,8 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState } from "react"
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from "framer-motion"
+import { unlock } from "@/lib/game/progress"
 
 const credits: { role: string; names: string[] }[] = [
     { role: "Written, directed & developed by", names: ["Steev Thomas"] },
@@ -36,6 +37,11 @@ export function CreditsRoll() {
         window.addEventListener("resize", measure)
         return () => window.removeEventListener("resize", measure)
     }, [])
+
+    const finSeen = useInView(finRef, { amount: 0.9 })
+    useEffect(() => {
+        if (finSeen) unlock("stayed-for-credits")
+    }, [finSeen])
 
     const y = useTransform(p, [0, 0.88, 1], [dist.from, dist.to, dist.to])
 

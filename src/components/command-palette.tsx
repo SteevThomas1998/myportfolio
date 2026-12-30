@@ -18,6 +18,7 @@ import {
     Briefcase,
     GraduationCap,
     Award,
+    Gamepad2,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import {
@@ -31,6 +32,7 @@ import {
     CommandShortcut,
 } from "@/components/ui/command"
 import { allProjects } from "@/lib/projects"
+import { openGame } from "@/lib/game/progress"
 import { switchTheme } from "@/lib/theme-transition"
 
 export function CommandPalette() {
@@ -82,6 +84,10 @@ export function CommandPalette() {
                         <CommandItem onSelect={() => run(() => router.push("/travel"))}>
                             <MapPin className="mr-2 h-4 w-4" />
                             Travel
+                        </CommandItem>
+                        <CommandItem value="play game projectionist" onSelect={() => run(openGame)}>
+                            <Gamepad2 className="mr-2 h-4 w-4" />
+                            Play The Projectionist
                         </CommandItem>
                     </CommandGroup>
 

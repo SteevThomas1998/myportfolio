@@ -8,6 +8,7 @@ import { useState } from "react"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Logo } from "@/components/logo"
+import { TrophyCase } from "@/components/game/trophy-case"
 import { motion, AnimatePresence } from "framer-motion"
 import { Search } from "lucide-react"
 
@@ -35,6 +36,7 @@ const navLinks = [
     { href: "/blog", label: "Blog" },
     { href: "/about", label: "About" },
     { href: "/travel", label: "Travel" },
+    { href: "/play", label: "Play" },
 ]
 
 export function Header() {
@@ -75,13 +77,16 @@ export function Header() {
                             <span className="sr-only">Open Menu</span>
                         </Button>
                         <Link href="/" className="flex items-center py-1.5">
-                            <Logo className="[&_.font-mono]:hidden min-[400px]:[&_.font-mono]:block" />
+                            <Logo className="[&_.font-mono]:hidden min-[440px]:[&_.font-mono]:block" />
                         </Link>
                     </div>
 
                     <div className="flex flex-1 items-center justify-end gap-2">
                         <div>
                             <CommandTrigger />
+                        </div>
+                        <div className="hidden sm:block">
+                            <TrophyCase />
                         </div>
                         <nav className="flex items-center">
                             <ModeToggle />
@@ -136,8 +141,9 @@ export function Header() {
                             initial={{ opacity: 0, y: 16 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.3, delay: 0.35 }}
-                            className="flex justify-center pb-12 px-8"
+                            className="flex flex-col items-center gap-4 px-8 pb-12"
                         >
+                            <TrophyCase label />
                             <Link href="/#contact" onClick={() => setOpen(false)} className="w-full max-w-xs">
                                 <Button
                                     variant="outline"
