@@ -49,11 +49,11 @@ interface Options {
     onEvent: (e: GameEvent) => void
 }
 
-// Sprite sheet: 17 run frames, then the standing pose
+// Sprite sheet: 16 run frames, then the standing pose
 const CELL = { w: 352, h: 384, cols: 6 }
-const RUN_FRAMES = 17
-const IDLE = 17
-const AIR = 9
+const RUN_FRAMES = 16
+const IDLE = 16
+const AIR = 12
 const HERO_H = 168
 
 const SCREEN_H = (SCREEN_W * 942) / 900
@@ -260,7 +260,7 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
 
     function drawHero() {
         const moving = Math.abs(player.vx) > 40
-        const frame = !player.grounded ? AIR : moving ? Math.floor(player.distance / 17) % RUN_FRAMES : IDLE
+        const frame = !player.grounded ? AIR : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
         const h = HERO_H
         const w = (h * CELL.w) / CELL.h
         const height = Math.max(0, player.roof.y - player.y)
@@ -372,9 +372,9 @@ export function createGame({ canvas, art, calm, onEvent, ...save }: Options) {
             const a = Math.min(1, (1.6 - p.age) * 2)
             ctx.fillStyle = `rgba(7,8,12,${a * 0.75})`
             const tw = ctx.measureText(p.text).width + 28
-            ctx.fillRect(p.x - tw / 2, p.y - 40 - p.age * 34 - 20, tw, 40)
+            ctx.fillRect(p.x - tw / 2, p.y - 118 - p.age * 34 - 20, tw, 40)
             ctx.fillStyle = `rgba(255,178,112,${a})`
-            ctx.fillText(p.text, p.x, p.y - 40 - p.age * 34 + 1)
+            ctx.fillText(p.text, p.x, p.y - 118 - p.age * 34 + 1)
         }
 
         // Rain, in screen space with a little drag from the camera

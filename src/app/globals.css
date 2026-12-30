@@ -170,8 +170,6 @@
   .dark .plate-sky { background-image: url(/cinema/layer-sky.webp); }
   .dark .plate-skyline { background-image: url(/cinema/layer-skyline.webp); }
   .dark .plate-roof { background-image: url(/cinema/layer-roof.webp); }
-  .plate-portrait { background-image: url(/cinema/portrait/dawn.webp); }
-  .dark .plate-portrait { background-image: url(/cinema/portrait/dusk.webp); }
 
   @media (prefers-reduced-motion: reduce) {
     .film-grain { animation: none; }

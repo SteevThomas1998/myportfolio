@@ -104,20 +104,6 @@ export default function AboutPage() {
                     </>
                 }
                 lede="MSc Computing graduate and full stack developer with four-plus years building and maintaining production web applications across JavaScript frameworks, WordPress and cloud infrastructure. Currently AI & Web Developer at NutreeLife Ltd. Strong on Git workflows, agile collaboration and clean, maintainable code."
-                aside={
-                    <figure className="w-44 sm:w-56 lg:w-60 xl:w-72">
-                        <div className="bg-[rgb(var(--reel-film))] p-2">
-                            <div
-                                role="img"
-                                aria-label="Portrait of Steev Thomas"
-                                className="plate-portrait aspect-[4/5] w-full bg-cover bg-center"
-                            />
-                        </div>
-                        <figcaption className="mt-3 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/45">
-                            Steev Thomas as himself
-                        </figcaption>
-                    </figure>
-                }
             >
                 <CVDownloadButton />
             </SceneHeader>
