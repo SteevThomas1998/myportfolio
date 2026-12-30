@@ -1,4 +1,5 @@
 import { createCombat, MAX_HITS, type Bug, type CombatEvent } from "./combat"
+import { crossing, daylight, later, START_HOUR, type Sky } from "./daylight"
 import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PHONE_H, phone, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
 import { respawn, spawn, step, STEP, type Input } from "./physics"
 
@@ -11,7 +12,10 @@ const FIRST = {
     reel: ["/cinema/game/reel.webp"],
 } as const
 const LATER = {
-    lit: ["/cinema/hero-plate.webp", 1920, 1080],
+    night: ["/cinema/game/night.webp", 1920, 1080],
+    dawn: ["/cinema/dawn/hero-plate.webp", 1920, 1080],
+    day: ["/cinema/game/day.webp", 1920, 1080],
+    lights: ["/cinema/game/lights.webp", 1920, 1080],
     warehouse: ["/cinema/game/warehouse.webp", 1200, 828],
     narrow: ["/cinema/game/narrow.webp", 1080, 828],
     screen: ["/cinema/game/screen.webp", 1080, 828],
@@ -78,6 +82,7 @@ interface Options {
     lit: string[]
     skills: string[]
     x: number | null
+    hour: number | null
     calm: boolean
     bugs: boolean
     onEvent: (e: GameEvent) => void
@@ -103,6 +108,10 @@ const LEADER = 1.5
 
 export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save }: Options) {
     const ctx = canvas.getContext("2d")!
+    // The site's own faces, under the names the page gave them
+    const face = (name: string) => getComputedStyle(document.body).getPropertyValue(name) || "monospace"
+    const sign = face("--font-display")
+    const pixel = face("--font-pixel")
     const input: Input & { fire: boolean } = { left: false, right: false, jump: false, fire: false }
     const got = new Set(save.skills)
     // Seconds since each screen was lit; saved ones start fully on
@@ -120,6 +129,14 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
     let shake = 0
     let raf = 0
     let last = 0
+    let hour = START_HOUR
+    let running = false
+    /** Hours to skip through quickly: to a saved time, or when the site's day and night switch is used */
+    let skip = ((save.hour ?? START_HOUR) - START_HOUR + 24) % 24
+    let sky = daylight(hour)
+    /** The middle distance under the current haze, redrawn only as the haze changes */
+    const haze = document.createElement("canvas")
+    let hazed = ""
     let acc = 0
     const cam = { x: player.x, y: player.y, zoom: 1 }
     // Portrait phones see a taller slice so there is room to look ahead
@@ -156,6 +173,15 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
 
     function tick(dt: number) {
         time += dt
+        // It stays dusk until the other skies have arrived
+        const skies = art.night && art.dawn && art.day
+        if (skies && running) hour = later(hour, dt)
+        if (skies && skip > 0) {
+            const by = calm ? skip : Math.min(skip, Math.max(0.4, skip) * dt * 2.4)
+            skip -= by
+            hour = (hour + by) % 24
+        }
+        sky = daylight(hour)
         acc = Math.min(acc + dt, 0.1)
         while (acc >= STEP) {
             acc -= STEP
@@ -233,6 +259,58 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         ctx.drawImage(img, -(iw - w) * pan, (h - ih) * 0.4, iw, ih)
     }
 
+    /** The sun by day, the moon by night, crossing high above the skyline */
+    function drawSunAndMoon(w: number, h: number) {
+        for (const [body, at] of [["sun", crossing(hour, 6.5, 17.5)], ["moon", crossing(hour, 19.5, 5)]] as const) {
+            if (at === null) continue
+            const height = Math.sin(at * Math.PI)
+            const alpha = Math.max(0, Math.min(1, (height - 0.4) / 0.25))
+            if (!alpha) continue
+            const x = w * (0.12 + at * 0.6)
+            const y = h * (portrait() ? 0.5 - height * 0.2 : 0.44 - height * 0.26)
+            const r = body === "sun" ? 30 : 25
+            const wide = r * (body === "sun" ? 9 : 6)
+            const glow = ctx.createRadialGradient(x, y, r * 0.8, x, y, wide)
+            glow.addColorStop(0, body === "sun" ? "rgba(255,244,214,0.75)" : "rgba(170,195,255,0.3)")
+            glow.addColorStop(0.3, body === "sun" ? "rgba(255,236,190,0.24)" : "rgba(150,180,255,0.1)")
+            glow.addColorStop(1, "rgba(255,255,255,0)")
+            ctx.save()
+            ctx.globalAlpha = alpha
+            ctx.fillStyle = glow
+            ctx.fillRect(x - wide, y - wide, wide * 2, wide * 2)
+            ctx.fillStyle = body === "sun" ? "#fffaea" : "#e9eefb"
+            ctx.beginPath()
+            ctx.arc(x, y, r, 0, Math.PI * 2)
+            ctx.fill()
+            if (body === "moon") {
+                ctx.fillStyle = "rgba(140,155,190,0.32)"
+                for (const [dx, dy, size] of [[-8, -6, 6], [7, 3, 8], [-4, 11, 4], [9, -12, 3]]) {
+                    ctx.beginPath()
+                    ctx.arc(x + dx, y + dy, size, 0, Math.PI * 2)
+                    ctx.fill()
+                }
+            }
+            ctx.restore()
+        }
+    }
+
+    function middle() {
+        const [r, g, b, strength] = sky.haze
+        const tint = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${strength.toFixed(2)})`
+        if (!art.mid || strength < 0.005) return art.mid
+        if (tint !== hazed) {
+            hazed = tint
+            haze.width = Math.min(1600, art.mid.naturalWidth)
+            haze.height = Math.round((haze.width * art.mid.naturalHeight) / art.mid.naturalWidth)
+            const h = haze.getContext("2d")!
+            h.drawImage(art.mid, 0, 0, haze.width, haze.height)
+            h.globalCompositeOperation = "source-atop"
+            h.fillStyle = tint
+            h.fillRect(0, 0, haze.width, haze.height)
+        }
+        return haze
+    }
+
     function drawScreen(i: number) {
         if (!art.screen || !art.projector) return
         const c = cinemas[i]
@@ -251,7 +329,9 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
             glow.addColorStop(1, "rgba(255,138,61,0)")
             ctx.globalCompositeOperation = "lighter"
             ctx.fillStyle = glow
+            ctx.globalAlpha = 1 - sky.sun * 0.8
             ctx.fillRect(px - 600, py - 600, pw + 1200, ph + 1200)
+            ctx.globalAlpha = 1
             ctx.globalCompositeOperation = "source-over"
         }
         ctx.drawImage(art.screen, c.screenX, top, SCREEN_W, SCREEN_H)
@@ -294,7 +374,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
                     ctx.stroke()
                 }
                 ctx.fillStyle = "#16120e"
-                ctx.font = `700 ${ph * 0.52}px "JetBrains Mono", ui-monospace, monospace`
+                ctx.font = `${ph * 0.52}px ${sign}`
                 ctx.textAlign = "center"
                 ctx.textBaseline = "middle"
                 ctx.fillText(String(3 - Math.floor(t / 0.5)), cx, cy + 8)
@@ -310,6 +390,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
             // Nested cones, so the beam's edges fall off softly. The picture
             // itself is masked out, or the cones would band across it.
             ctx.save()
+            ctx.globalAlpha = 1 - sky.sun * 0.8
             ctx.beginPath()
             ctx.rect(lens.x - 10, py - 10, px + pw - lens.x + 20, lens.y - py + 20)
             ctx.rect(px, py, pw, ph)
@@ -345,7 +426,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         const left = d.x - DOOR_W / 2
         const top = d.y - DOOR_H + 3
         ctx.drawImage(art.door, left, top, DOOR_W, DOOR_H)
-        ctx.fillStyle = `rgba(5,8,16,${0.34 - power * 0.24})`
+        ctx.fillStyle = `rgba(5,8,16,${sky.shade * 0.55 * (1 - power * 0.7)})`
         ctx.fillRect(left + 6, top, DOOR_W - 12, DOOR_H)
         // Light from the window and over the sign, brighter as you walk up
         const here = near?.kind === "door" && near.index === i
@@ -360,7 +441,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         }
         ctx.globalCompositeOperation = "source-over"
         ctx.fillStyle = here ? "#ffd9a8" : "#e9d9bf"
-        ctx.font = `600 32px "JetBrains Mono", ui-monospace, monospace`
+        ctx.font = `30px ${sign}`
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
         ctx.fillText(d.label.toUpperCase(), d.x, top + DOOR_H * 0.272)
@@ -379,7 +460,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         ctx.fillRect(phone.x - 190, y - 190, 380, 380)
         ctx.globalCompositeOperation = "source-over"
         ctx.fillStyle = "#3a1512"
-        ctx.font = `700 11px "JetBrains Mono", ui-monospace, monospace`
+        ctx.font = `11px ${pixel}`
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
         ctx.fillText("CONTACT", phone.x, phone.y - PHONE_H * 0.822)
@@ -413,7 +494,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         ctx.fillRect(eye.x - size, eye.y - size, size * 2, size * 2)
         ctx.restore()
         if (!b.awake) return
-        ctx.font = `600 17px "JetBrains Mono", ui-monospace, monospace`
+        ctx.font = `18px ${pixel}`
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
         const tag = ctx.measureText(b.name).width + 18
@@ -429,6 +510,21 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
 
     function drawShots() {
         ctx.save()
+        // Light doesn't show against a bright sky, so by day each shot gets a darker body
+        if (sky.sun > 0.05)
+            for (const s of fight.shots) {
+                const hero = s.from === "hero"
+                const a = Math.atan2(s.vy, s.vx)
+                ctx.globalAlpha = sky.sun * (hero ? 0.9 : 0.75)
+                ctx.strokeStyle = hero ? "#ff7a1c" : "#0b2a3a"
+                ctx.lineCap = "round"
+                ctx.lineWidth = hero ? 13 : 40
+                ctx.beginPath()
+                ctx.moveTo(s.x - (hero ? Math.cos(a) * 58 : 0), s.y - (hero ? Math.sin(a) * 58 : 0))
+                ctx.lineTo(s.x, s.y)
+                ctx.stroke()
+            }
+        ctx.globalAlpha = 1
         ctx.globalCompositeOperation = "lighter"
         for (const s of fight.shots) {
             if (s.from === "hero") {
@@ -511,33 +607,53 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
 
         ctx.setTransform(s, 0, 0, s, 0, 0)
         const pan = left / WORLD_END
-        cover(art.blackout, vw, view, pan)
-        if (power > 0.004) {
-            ctx.globalAlpha = Math.min(1, power)
-            cover(art.lit, vw, view, pan)
-            ctx.globalAlpha = 1
+        const plate = (key: Sky) => art[key] ?? art.blackout
+        cover(plate(sky.from), vw, view, pan)
+        if (sky.blend > 0.004) {
+            ctx.globalAlpha = sky.blend
+            cover(plate(sky.to), vw, view, pan)
         }
+        // The city's lights, back on screen by screen, and lost in daylight
+        if (power * (1 - sky.sun) > 0.004) {
+            ctx.globalAlpha = Math.min(1, power) * (1 - sky.sun)
+            ctx.globalCompositeOperation = "lighter"
+            cover(art.lights, vw, view, pan)
+            ctx.globalCompositeOperation = "source-over"
+        }
+        ctx.globalAlpha = 1
+        // The menu is pale, so by day the very top of the sky deepens behind it
+        if (sky.sun > 0.01) {
+            const shade = ctx.createLinearGradient(0, 0, 0, view * 0.2)
+            shade.addColorStop(0, `rgba(8,14,26,${sky.sun * 0.7})`)
+            shade.addColorStop(0.4, `rgba(8,14,26,${sky.sun * 0.45})`)
+            shade.addColorStop(1, "rgba(8,14,26,0)")
+            ctx.fillStyle = shade
+            ctx.fillRect(0, 0, vw, view * 0.2)
+        }
+        drawSunAndMoon(vw, view)
 
         // Middle distance: one plate, mirrored tile by tile so the seams meet
         const mw = 1700
         const mh = (mw * 521) / 2000
         const my = view * 0.5 - topY * 0.12
         const off = left * 0.3
-        for (let i = Math.floor(off / mw); art.mid && i * mw - off < vw; i++) {
+        const mid = middle()
+        for (let i = Math.floor(off / mw); mid && i * mw - off < vw; i++) {
             ctx.save()
             ctx.translate(i * mw - off + (i % 2 ? mw : 0), my)
             ctx.scale(i % 2 ? -1 : 1, 1)
-            ctx.drawImage(art.mid, 0, 0, mw + 1, mh)
+            ctx.drawImage(mid, 0, 0, mw + 1, mh)
             ctx.restore()
         }
         const base = ctx.createLinearGradient(0, my + mh * 0.45, 0, my + mh * 0.95)
-        base.addColorStop(0, "rgba(6,11,18,0)")
-        base.addColorStop(1, "rgb(6,11,18)")
+        const ground = sky.ground.map(Math.round).join(",")
+        base.addColorStop(0, `rgba(${ground},0)`)
+        base.addColorStop(1, `rgb(${ground})`)
         ctx.fillStyle = base
         ctx.fillRect(0, my + mh * 0.45, vw, view)
         const fog = ctx.createLinearGradient(0, view * 0.5, 0, view)
         fog.addColorStop(0, "rgba(10,18,32,0)")
-        fog.addColorStop(1, `rgba(${20 + power * 60},${26 + power * 22},${40},0.6)`)
+        fog.addColorStop(1, `rgba(${20 + power * 60},${26 + power * 22},${40},${0.6 * (1 - sky.sun)})`)
         ctx.fillStyle = fog
         ctx.fillRect(0, view * 0.5, vw, view * 0.5)
 
@@ -554,14 +670,14 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
                 ctx.fillRect(b.x, b.y, b.w, h)
             }
             // Windows sit in the dark until the power comes back
-            ctx.fillStyle = `rgba(5,8,16,${0.62 - power * 0.5})`
+            ctx.fillStyle = `rgba(5,8,16,${sky.shade * (1 - power * 0.8)})`
             ctx.fillRect(b.x, b.y, b.w, h)
             const deep = ctx.createLinearGradient(0, b.y + 120, 0, b.y + 480)
             deep.addColorStop(0, "rgba(4,6,12,0)")
-            deep.addColorStop(1, "rgba(4,6,12,0.85)")
+            deep.addColorStop(1, `rgba(4,6,12,${sky.foot})`)
             ctx.fillStyle = deep
             ctx.fillRect(b.x, b.y + 120, b.w, h)
-            ctx.fillStyle = "rgba(150,185,230,0.55)"
+            ctx.fillStyle = `rgba(${sky.edge.map(Math.round).join(",")},0.55)`
             ctx.fillRect(b.x, b.y, b.w, 2.5)
         }
 
@@ -596,7 +712,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
 
         ctx.textAlign = "center"
         ctx.textBaseline = "middle"
-        ctx.font = `600 24px "JetBrains Mono", ui-monospace, monospace`
+        ctx.font = `24px ${pixel}`
         for (const p of pops) {
             const a = Math.min(1, (1.6 - p.age) * 2)
             ctx.fillStyle = `rgba(7,8,12,${a * 0.75})`
@@ -609,7 +725,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         // Rain, in screen space with a little drag from the camera
         ctx.setTransform(s, 0, 0, s, 0, 0)
         ctx.lineWidth = 1.3
-        for (const r of rain) {
+        for (const r of rain.slice(0, Math.round(rain.length * sky.rain))) {
             const y = ((r.y + time * (0.9 + r.z)) % 1) * (view + 80) - 40
             const x = ((((r.x * vw * 1.3 - left * r.z * 0.9 - y * 0.12) % (vw + 40)) + vw + 40) % (vw + 40)) - 20
             ctx.strokeStyle = `rgba(170,200,240,${0.1 + r.z * 0.16})`
@@ -652,6 +768,17 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         /** Position to save: the last safe footing */
         get checkpoint() {
             return Math.round(player.grounded ? player.x : player.roof.x + 120)
+        },
+        get hour() {
+            return (hour + skip) % 24
+        },
+        /** Start or stop the clock. It waits at dusk until the first step. */
+        set clock(on: boolean) {
+            running = on
+        },
+        /** Skip forward to an hour, passing through the times between */
+        skipTo(to: number) {
+            skip = (to - hour + 24) % 24
         },
         play() {
             cancelAnimationFrame(raf)

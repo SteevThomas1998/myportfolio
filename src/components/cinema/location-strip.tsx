@@ -23,14 +23,14 @@ function Frame({ loc, index }: { loc: Location; index: number }) {
             <div className="bg-[rgb(var(--reel-film))] px-2 py-6 md:px-3">
                 <Plate loc={loc} className="aspect-video w-full" />
             </div>
-            <div className="mt-5 flex items-baseline justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/50 sm:text-xs">
+            <div className="mt-5 flex items-baseline justify-between gap-4 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">
                 <span>
                     <span className="text-reel-sodium">Loc. {String(index + 1).padStart(2, "0")}</span> · {loc.place}
                 </span>
                 <span>{loc.tag}</span>
             </div>
             <h3 className="mt-2 font-display text-[clamp(2rem,4vw,3.5rem)] leading-none text-reel-bone">{loc.name}</h3>
-            <p className="mt-3 max-w-xl font-serif text-reel-bone/70 sm:text-lg">{loc.description}</p>
+            <p className="mt-3 max-w-xl font-sans text-reel-bone/70 sm:text-lg">{loc.description}</p>
         </article>
     )
 }
@@ -96,15 +96,15 @@ export function Storyboards({ locations, offset }: { locations: Location[]; offs
                 >
                     <div className="relative bg-[#f3ecdf] p-2 shadow-[0_24px_60px_-28px_rgb(0_0_0/0.5)]">
                         <Plate loc={loc} className="aspect-video w-full mix-blend-multiply" />
-                        <span className="absolute right-4 top-4 rotate-6 border-2 border-reel-sodium px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.25em] text-reel-sodium">
+                        <span className="absolute right-4 top-4 rotate-6 border-2 border-[#ac420a] px-2 py-0.5 font-pixel text-[11px] uppercase tracking-[0.02em] text-[#ac420a]">
                             Not yet shot
                         </span>
                     </div>
-                    <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/50 sm:text-xs">
+                    <p className="mt-4 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-[13px]">
                         <span className="text-reel-sodium">Sc. {String(offset + i + 1).padStart(2, "0")}</span> · {loc.place}
                     </p>
                     <h3 className="mt-1 font-display text-3xl text-reel-bone">{loc.name}</h3>
-                    <p className="mt-2 font-serif text-reel-bone/70">{loc.description}</p>
+                    <p className="mt-2 font-sans text-reel-bone/70">{loc.description}</p>
                 </motion.article>
             ))}
         </div>

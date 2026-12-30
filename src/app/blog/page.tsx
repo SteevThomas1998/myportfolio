@@ -29,7 +29,7 @@ export default function BlogPage() {
                         className="border-b border-reel-bone/10"
                     >
                         <Link href={`/blog/${post.slug}`} className="group grid gap-3 py-10 md:grid-cols-[12rem_1fr_auto] md:gap-10">
-                            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-reel-bone/50">
+                            <p className="font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/75">
                                 <span className="text-reel-sodium">No. {String(blogPosts.length - i).padStart(2, "0")}</span>
                                 <br />
                                 {post.date}
@@ -38,10 +38,10 @@ export default function BlogPage() {
                                 <h2 className="font-display text-[clamp(1.75rem,3.5vw,3rem)] leading-[1.05] text-reel-bone transition-colors group-hover:text-reel-sodium">
                                     {post.title}
                                 </h2>
-                                <p className="mt-3 line-clamp-3 max-w-3xl font-serif text-lg text-reel-bone/65">{post.excerpt}</p>
-                                <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/40">{post.tags.join(" · ")}</p>
+                                <p className="mt-3 line-clamp-3 max-w-3xl font-sans text-lg text-reel-bone/65">{post.excerpt}</p>
+                                <p className="mt-4 text-sm font-semibold text-reel-bone/75">{post.tags.join(" · ")}</p>
                             </div>
-                            <span className="hidden self-center font-mono text-xs uppercase tracking-[0.25em] text-reel-sodium transition-transform group-hover:translate-x-1 md:block">
+                            <span className="hidden self-center font-pixel text-[13px] uppercase tracking-[0.02em] text-reel-sodium transition-transform group-hover:translate-x-1 md:block">
                                 Read →
                             </span>
                         </Link>

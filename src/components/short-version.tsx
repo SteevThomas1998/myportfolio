@@ -20,7 +20,7 @@ export function ShortVersion() {
                 <h2 id="work-title" className="font-display text-[clamp(2.75rem,8vw,7rem)] leading-[0.92] text-reel-bone">
                     The <span className="italic">short</span> version
                 </h2>
-                <p className="mt-6 max-w-2xl font-serif text-lg leading-relaxed text-reel-bone/80 sm:text-xl">
+                <p className="mt-6 max-w-2xl font-sans text-lg leading-relaxed text-reel-bone/80 sm:text-xl">
                     I&apos;m Steev Thomas, a full stack developer in Manchester with an MSc in Computing Science. For four
                     years I&apos;ve shipped production web apps across JavaScript frameworks, Shopify, WordPress and the
                     cloud. These are the four projects showing on the rooftops.
@@ -29,7 +29,7 @@ export function ShortVersion() {
                     {reels.map((reel) => (
                         <li key={reel.slug}>
                             <Link href={`/projects/${reel.slug}`} className="group block outline-none">
-                                <span className="relative block aspect-[16/9] overflow-hidden bg-[rgb(var(--reel-film))] ring-reel-sodium ring-offset-4 ring-offset-reel-page group-hover:ring-2 group-focus-visible:ring-2">
+                                <span className="relative block aspect-[16/9] overflow-hidden bg-[rgb(var(--reel-film))] pixel m-[3px]">
                                     <Image
                                         src={reelArt(reel.slug)!.poster}
                                         alt=""
@@ -39,12 +39,12 @@ export function ShortVersion() {
                                     />
                                 </span>
                                 <h3 className="mt-5 font-display text-3xl leading-none text-reel-bone group-hover:text-reel-sodium sm:text-4xl">{reel.title}</h3>
-                                <p className="mt-2 max-w-lg font-serif text-lg text-reel-bone/75">{reel.logline}</p>
+                                <p className="mt-2 max-w-lg font-sans text-lg text-reel-bone/75">{reel.logline}</p>
                             </Link>
                         </li>
                     ))}
                 </ul>
-                <Link href="/projects" className="mt-12 inline-flex min-h-11 items-center font-serif text-xl text-reel-sodium underline underline-offset-4">
+                <Link href="/projects" className="mt-12 inline-flex min-h-11 items-center font-sans text-xl text-reel-sodium underline underline-offset-4">
                     See all projects
                 </Link>
 
@@ -53,7 +53,7 @@ export function ShortVersion() {
                     {stack.map(([area, names]) => (
                         <div key={area} className="border-t border-reel-bone/15 py-5">
                             <dt className="font-display text-2xl text-reel-bone">{area}</dt>
-                            <dd className="mt-1 font-serif text-lg text-reel-bone/75">{names}</dd>
+                            <dd className="mt-1 font-sans text-lg text-reel-bone/75">{names}</dd>
                         </div>
                     ))}
                 </dl>

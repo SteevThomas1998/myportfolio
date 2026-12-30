@@ -130,7 +130,7 @@ export function OpeningTitle() {
                 {/* Slate */}
                 <motion.div
                     style={{ opacity: slateOpacity, visibility: slateVisibility }}
-                    className="absolute inset-x-4 bottom-20 flex flex-col gap-6 font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone [text-shadow:0_0_2px_rgb(var(--reel-ink)),0_0_14px_rgb(var(--reel-ink)),0_0_28px_rgb(var(--reel-ink))] sm:bottom-12 sm:left-[6vw] sm:right-[max(6vw,13rem)] sm:flex-row sm:items-end sm:justify-between sm:text-xs"
+                    className="absolute inset-x-4 bottom-20 flex flex-col gap-6 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone [text-shadow:0_0_2px_rgb(var(--reel-ink)),0_0_14px_rgb(var(--reel-ink)),0_0_28px_rgb(var(--reel-ink))] sm:bottom-12 sm:left-[6vw] sm:right-[max(6vw,13rem)] sm:flex-row sm:items-end sm:justify-between sm:text-[13px]"
                 >
                     <motion.div
                         initial={{ opacity: 0, y: 12 }}
@@ -139,7 +139,7 @@ export function OpeningTitle() {
                         className="max-w-md space-y-3"
                     >
                         <p><span className="text-reel-sodium">Sc. 01</span> — Manchester, {mounted && resolvedTheme === "light" ? "daybreak" : "dusk"}</p>
-                        <p className="font-serif text-base normal-case tracking-normal text-reel-bone/85 sm:text-lg">
+                        <p className="font-sans text-base normal-case tracking-normal text-reel-bone/85 sm:text-lg">
                             Full Stack Developer. MSc Computing, four years shipping production web apps across
                             JavaScript frameworks, Shopify, WordPress and the cloud.
                         </p>

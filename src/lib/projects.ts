@@ -121,8 +121,8 @@ export const allProjects: Project[] = [
     {
         title: "Portfolio Website — A Portfolio You Can Play",
         slug: "portfolio-website",
-        description: "This site: a developer portfolio that opens as a game. Run the Manchester rooftops, clear the bugs, and light four cinema screens to see real projects.",
-        longDescription: "The site you are on right now opens inside a game. The power is out across Manchester, and you run the rooftops as a projectionist, clearing bugs with a beam of light and switching on four cinema screens. Each one tells the story of a real project. Rooftop doors lead to the other pages, skills are film reels to collect, and a phone box on the last roof leads to the contact form.\n\nNobody has to play to find things out. Everything in the game is also written out on the page beneath it, one press away, and the bugs can be switched off. The rest of the site carries on the idea: a small projectionist runs along with the scroll, and the About page is a level from Kerala to Manchester.\n\nIt runs on a hand-written canvas engine with fixed-step physics. The rules for jumps and fights are separate from the drawing, so both were tested by simulation: every gap can be cleared, and every fight can be won. The opening roof loads first and the rest follows while you play.\n\nThe artwork, footage and music were made with Higgsfield, then prepared for the web in code. The projectionist is an illustrated version of me. His run started as a green-screen clip that was keyed, trimmed to a clean 16-frame loop and packed into a sprite sheet.",
+        description: "This site: a developer portfolio that opens as a game called Blackout Run. Run the rooftops as me, clear the bugs, and light four cinema screens to see real projects.",
+        longDescription: "The site you are on right now opens inside a game, Blackout Run. The city has lost its power, and you run the rooftops as Steev Thomas, clearing bugs with a beam of light and switching on four cinema screens. A full day passes every three minutes, from dusk through a starry night to daybreak and midday. Each screen tells the story of a real project. Rooftop doors lead to the other pages, skills are film reels to collect, and a phone box on the last roof leads to the contact form.\n\nNobody has to play to find things out. Everything in the game is also written out on the page beneath it, one press away, and the bugs can be switched off. The rest of the site carries on the idea: a small version of me runs along with the scroll, and the About page is a level from Kerala to Manchester.\n\nIt runs on a hand-written canvas engine with fixed-step physics. The rules for jumps and fights are separate from the drawing, so both were tested by simulation: every gap can be cleared, and every fight can be won. The opening roof loads first and the rest follows while you play.\n\nThe artwork, footage and music were made with Higgsfield, then prepared for the web in code. The character is an illustrated version of me. His run started as a green-screen clip that was keyed, trimmed to a clean 16-frame loop and packed into a sprite sheet.",
         tags: ["Next.js", "TypeScript", "Tailwind CSS", "Framer Motion", "Canvas"],
         link: "/projects/portfolio-website",
         githubLink: "https://github.com/SteevThomas1998/myportfolio",
@@ -137,10 +137,11 @@ export const allProjects: Project[] = [
             "Bugs that shoot first, and a light beam to fix them with",
             "Custom canvas engine with fixed-step physics and saved progress",
             "Keyboard, mouse, touch and gamepad controls",
+            "A day cycle that relights the whole city, linked to the site's day and night switch",
             "Rooftop doors that lead from the game to the site's pages and back",
             "An About page told as a level, from Kerala to Manchester",
             "Ten trophies hidden around the site",
-            "⌘K command palette and an AI assistant that answers questions about my work",
+            "⌘K command palette and a help panel with the controls and an AI assistant that knows my work",
             "Calmer version for visitors who prefer reduced motion",
             "Contact form with reCAPTCHA and Resend email"
         ]

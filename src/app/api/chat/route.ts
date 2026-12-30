@@ -2,6 +2,7 @@ import { OpenAIStream, StreamingTextResponse } from "ai";
 import OpenAI from "openai";
 import { allProjects } from "@/lib/projects";
 import { highlightedCountries } from "@/lib/travel-data";
+import { CONTROLS, GAME_NAME, GOAL, STEPS, TIPS } from "@/lib/game/controls";
 
 // Allow streaming responses up to 30 seconds
 export const maxDuration = 30;
@@ -100,9 +101,18 @@ ${highlightedCountries.map(c => `- ${c.name} (${c.status})`).join("\n")}
 
 ---
 
+## THE GAME ON THE HOME PAGE ("${GAME_NAME}")
+
+The player runs as Steev Thomas himself. What the player is told: ${GOAL}
+${STEPS.map(s => `- ${s}`).join("\n")}
+- ${TIPS}
+${Object.entries(CONTROLS).map(([device, list]) => `- **${device} controls:** ${list.map(c => `${c.does}: ${c.keys.join(" or ")}`).join("; ")}`).join("\n")}
+
+---
+
 ## INSTRUCTIONS
 
-- Answer questions about Steev's work, skills, projects, and travels using the context above.
+- Answer questions about Steev's work, skills, projects, travels, and how to play the game using the context above.
 - Be concise, friendly, and professional.
 - When asked about a specific project, give a clear summary including status (active, in development, or previous work), tech stack, and key features — and encourage the user to visit its detail page.
 - When asked "what projects are in development?" list the in-development ones and note they are deployed but not fully finished.

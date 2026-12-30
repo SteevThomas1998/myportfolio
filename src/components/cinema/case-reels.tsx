@@ -87,7 +87,7 @@ function ReelScene({ reel, index }: { reel: Reel; index: number }) {
                 {/* Picture */}
                 <div className="relative h-[32svh] w-full shrink-0 lg:h-[68vh]">
                     <FilmFrame reel={reel} p={p} reduce={reduce} />
-                    <div className="absolute -bottom-6 left-0 flex w-full justify-between font-mono text-[10px] uppercase tracking-[0.3em] text-reel-bone/50">
+                    <div className="absolute -bottom-6 left-0 flex w-full justify-between font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75">
                         <span>Reel {number} / {String(reels.length).padStart(2, "0")}</span>
                         <span>{reel.genre} · {reel.year}</span>
                     </div>
@@ -99,7 +99,7 @@ function ReelScene({ reel, index }: { reel: Reel; index: number }) {
                         <h2 className="font-display text-[clamp(2.25rem,6vw,5.5rem)] leading-[0.9] text-reel-bone">
                             {reel.title}
                         </h2>
-                        <p className="mt-2 max-w-md font-serif text-sm italic sm:mt-3 text-reel-bone/60 sm:text-lg">{reel.logline}</p>
+                        <p className="mt-2 max-w-md font-sans text-sm italic sm:mt-3 text-reel-bone/60 sm:text-lg">{reel.logline}</p>
                     </div>
 
                     <div className="relative mt-4 min-h-[10rem] flex-1 lg:mt-0 lg:flex-none">
@@ -111,13 +111,13 @@ function ReelScene({ reel, index }: { reel: Reel; index: number }) {
                                 exit={{ opacity: 0, y: -16, filter: "blur(6px)" }}
                                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                             >
-                                <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-reel-sodium sm:text-xs">
+                                <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">
                                     {reel.acts[act].label}
                                 </p>
                                 <h3 className="mt-2 font-display text-xl leading-tight text-reel-bone sm:text-3xl">
                                     {reel.acts[act].heading}
                                 </h3>
-                                <p className="mt-2 max-w-lg font-serif text-[14px] leading-relaxed text-reel-bone/70 sm:text-lg">
+                                <p className="mt-2 max-w-lg font-sans text-[14px] leading-relaxed text-reel-bone/70 sm:text-lg">
                                     {reel.acts[act].body}
                                 </p>
                             </motion.div>
@@ -126,7 +126,7 @@ function ReelScene({ reel, index }: { reel: Reel; index: number }) {
 
                     <div className="space-y-4">
                         {/* Act scrubber */}
-                        <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/40">
+                        <div className="flex items-center gap-3 font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75">
                             {reel.acts.map((a, i) => (
                                 <span key={a.label} className={i === act ? "text-reel-bone" : ""}>
                                     {["I", "II", "III"][i]}
@@ -137,12 +137,12 @@ function ReelScene({ reel, index }: { reel: Reel; index: number }) {
                             </span>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/50 sm:text-[11px]">
+                            <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-bone/75 sm:text-xs">
                                 {reel.stack.join(" · ")}
                             </p>
                             <Link
                                 href={`/projects/${reel.slug}`}
-                                className="group inline-flex items-center gap-2 border-b border-reel-sodium/50 py-3 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-sodium hover:border-reel-sodium"
+                                className="group inline-flex items-center gap-2 border-b border-reel-sodium/50 py-3 font-pixel text-xs uppercase tracking-[0.02em] text-reel-sodium hover:border-reel-sodium"
                             >
                                 Watch the full cut
                                 <span className="transition-transform group-hover:translate-x-1">→</span>
@@ -174,7 +174,7 @@ function ReelSelect() {
                             <span className="absolute inset-0 bg-gradient-to-t from-reel-ink via-reel-ink/20 to-transparent" />
                             <span className="absolute inset-x-3 bottom-3 text-reel-bone sm:inset-x-5 sm:bottom-5">
                                 <span className="block font-display text-2xl leading-none sm:text-3xl">{reel.title}</span>
-                                <span className="mt-1.5 block font-serif text-sm text-reel-bone/75">
+                                <span className="mt-1.5 block font-sans text-sm text-reel-bone/75">
                                     {reel.genre}
                                     {lit.includes(reel.slug) && <span className="text-reel-sodium">, screen lit</span>}
                                 </span>
@@ -191,11 +191,11 @@ export function CaseReels() {
     return (
         <div id="work">
             <div className="flex flex-col items-center px-4 pb-10 pt-24 text-center">
-                <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-reel-sodium sm:text-xs">Now showing</p>
+                <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium sm:text-[13px]">Now showing</p>
                 <h2 className="mt-4 font-display text-[clamp(2.75rem,8vw,7.5rem)] italic leading-none text-reel-bone">
                     Four reels
                 </h2>
-                <p className="mt-4 max-w-md font-serif text-reel-bone/70">
+                <p className="mt-4 max-w-md font-sans text-reel-bone/70">
                     Selected work, told in three acts each. Pick one, or keep scrolling.
                 </p>
             </div>
@@ -206,7 +206,7 @@ export function CaseReels() {
             <div className="flex justify-center pb-24 pt-4">
                 <Link
                     href="/projects"
-                    className="inline-block py-3 font-mono text-xs uppercase tracking-[0.3em] text-reel-bone/60 underline-offset-8 hover:text-reel-sodium hover:underline"
+                    className="inline-block py-3 font-pixel text-[13px] uppercase tracking-[0.02em] text-reel-bone/75 underline-offset-8 hover:text-reel-sodium hover:underline"
                 >
                     Full filmography →
                 </Link>

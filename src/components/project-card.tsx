@@ -22,7 +22,7 @@ export function ProjectCard({ title, slug, description, tags, link, image, inDev
     return (
         <Link href={link} className="group block h-full">
             <article className="flex h-full flex-col">
-                <div className="bg-[rgb(var(--reel-film))] p-1.5">
+                <div className="pixel m-[3px] bg-[rgb(var(--reel-film))]">
                     <div className="relative aspect-video w-full overflow-hidden bg-reel-bone/5">
                         {src && (
                             <Image
@@ -35,7 +35,7 @@ export function ProjectCard({ title, slug, description, tags, link, image, inDev
                         )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                         {inDevelopment && (
-                            <span className="absolute left-3 top-3 border border-reel-sodium bg-black/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.25em] text-[#ff8a3d] backdrop-blur-sm">
+                            <span className="absolute left-3 top-3 bg-black/75 px-2 py-0.5 font-pixel text-[11px] uppercase tracking-[0.02em] text-[#ff8a3d] backdrop-blur-sm">
                                 In production
                             </span>
                         )}
@@ -43,17 +43,17 @@ export function ProjectCard({ title, slug, description, tags, link, image, inDev
                 </div>
                 <div className="mt-4 flex flex-1 flex-col">
                     {index !== undefined && (
-                        <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-reel-sodium">
+                        <p className="font-pixel text-[11px] uppercase tracking-[0.02em] text-reel-sodium">
                             No. {String(index + 1).padStart(2, "0")}
-                            {art && <span className="text-reel-bone/45"> · Reel {art.number}</span>}
+                            {art && <span className="text-reel-bone/70"> · Reel {art.number}</span>}
                         </p>
                     )}
                     <h3 className="mt-1 font-display text-3xl leading-tight text-reel-bone transition-colors group-hover:text-reel-sodium">
                         {name}
                     </h3>
-                    {subtitle && <p className="font-serif italic text-reel-bone/55">{subtitle}</p>}
-                    <p className="mt-3 line-clamp-3 font-serif text-reel-bone/70">{description}</p>
-                    <p className="mt-auto pt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-reel-bone/45">
+                    {subtitle && <p className="font-sans italic text-reel-bone/70">{subtitle}</p>}
+                    <p className="mt-3 line-clamp-3 font-sans text-reel-bone/70">{description}</p>
+                    <p className="mt-auto pt-4 text-sm font-semibold text-reel-bone/75">
                         {tags.slice(0, 5).join(" · ")}
                     </p>
                 </div>

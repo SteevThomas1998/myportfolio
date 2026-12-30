@@ -8,15 +8,15 @@ export function Logo({ className, showWordmark = true }: { className?: string; s
     return (
         <span className={cn("group inline-flex items-center gap-2 sm:gap-2.5", className)}>
             <svg viewBox="0 0 40 40" aria-hidden className="h-7 w-7 shrink-0 sm:h-8 sm:w-8">
-                <rect x="1" y="1" width="38" height="38" rx="9" className="fill-reel-bone" />
+                <rect x="1" y="1" width="38" height="38" rx="3" className="fill-reel-bone" />
                 <text
-                    x="19"
-                    y="27.5"
+                    x="20"
+                    y="27"
                     textAnchor="middle"
                     className="fill-reel-ink"
-                    style={{ fontFamily: "var(--font-display)", fontSize: 19, letterSpacing: "-0.04em" }}
+                    style={{ fontFamily: "var(--font-display)", fontSize: 17 }}
                 >
-                    S<tspan fontStyle="italic">T</tspan>
+                    ST
                 </text>
                 <circle cx="32" cy="8" r="2.6" className="fill-reel-sodium transition-opacity duration-500 group-hover:animate-pulse" />
             </svg>
@@ -25,7 +25,7 @@ export function Logo({ className, showWordmark = true }: { className?: string; s
                     <span className="whitespace-nowrap font-display text-[1.02rem] text-reel-bone sm:text-[1.2rem]">
                         Steev <span className="italic">Thomas</span>
                     </span>
-                    <span className="mt-1 font-mono text-[8px] uppercase tracking-[0.35em] text-reel-bone/50">
+                    <span className="mt-1 font-pixel text-[9px] uppercase tracking-[0.02em] text-reel-bone/75">
                         Full stack · Manchester
                     </span>
                 </span>

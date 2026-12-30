@@ -3,13 +3,16 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import { useReducedMotion } from "framer-motion"
+import { useTheme } from "next-themes"
 import { ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX, X } from "lucide-react"
+import { Key } from "@/components/game/key"
 import { MAX_HITS } from "@/lib/game/combat"
 import { createGame, loadArt, type Art, type Game, type GameEvent, type Spot } from "@/lib/game/engine"
 import { buildings, cinemas, doors, skills, START_X } from "@/lib/game/level"
+import { GAME_NAME, HOW_TO_PLAY, PAUSE_GAME } from "@/lib/game/controls"
 import { getProgress, setProgress, unlock, useProgress } from "@/lib/game/progress"
 import { createSound, type Sound } from "@/lib/game/sound"
 import { cn } from "@/lib/utils"
@@ -26,20 +29,19 @@ const KEYS: Record<string, Control> = {
     KeyF: "fire", KeyJ: "fire",
 }
 
-const mono = "font-mono text-[11px] uppercase tracking-[0.18em]"
+const mono = "font-pixel text-xs uppercase tracking-[0.02em]"
 const button =
-    `${mono} inline-flex min-h-11 items-center justify-center border border-reel-bone/40 bg-reel-ink/60 px-5 text-reel-bone outline-none hover:border-reel-sodium hover:text-reel-sodium focus-visible:border-reel-sodium focus-visible:text-reel-sodium`
-const primary = "border-reel-sodium bg-reel-sodium text-reel-ink hover:bg-reel-bone hover:text-reel-ink focus-visible:bg-reel-bone focus-visible:text-reel-ink"
+    `${mono} pixel-btn inline-flex min-h-11 items-center justify-center bg-reel-ink/85 px-5 pb-1 text-reel-bone hover:text-reel-sodium focus-visible:text-reel-sodium`
+const primary = "pixel-go hover:text-reel-ink focus-visible:text-reel-ink"
 
-function Key({ children }: { children: ReactNode }) {
-    return <kbd className="inline-flex h-7 min-w-7 items-center justify-center border border-reel-bone/40 bg-reel-ink/60 px-2 font-mono text-xs text-reel-bone">{children}</kbd>
-}
+/** The guide lives in the assistant panel (components/chat-bot.tsx) */
+const howToPlay = () => window.dispatchEvent(new Event(HOW_TO_PLAY))
 
 /** Scroll to a part of the page below the game */
 const show = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
 
 /**
- * The home page opens inside The Projectionist. He stands on a rooftop under
+ * The home page opens inside the game, Blackout Run. He stands on a rooftop under
  * Steev's name, and the first key or tap sets him off. Each cinema he lights
  * tells a project's story, the skill reels list the stack, and the phone box on
  * the last roof leads to the contact form. Everything here is also written out
@@ -148,7 +150,7 @@ export function GameHome() {
     }, [go])
 
     /** Put him on a roof. The name and the city stay still until he moves. */
-    const place = useCallback((x: number) => {
+    const place = useCallback((x: number, hour: number | null = null) => {
         if (!art.current || !canvasRef.current) return
         const { lit, skills: found, bugs } = getProgress()
         game.current?.destroy()
@@ -156,7 +158,7 @@ export function GameHome() {
         setLeaving(null)
         setHits(MAX_HITS)
         game.current = createGame({
-            canvas: canvasRef.current, art: art.current, lit, skills: found, x, calm, bugs, onEvent,
+            canvas: canvasRef.current, art: art.current, lit, skills: found, x, hour, calm, bugs, onEvent,
             onFrame: (left) => {
                 // His name hangs in the sky, further off than the rooftops
                 if (title.current) title.current.style.transform = `translate3d(${-left * 0.55}px, 0, 0)`
@@ -180,7 +182,7 @@ export function GameHome() {
         sound.current = createSound()
         load()
         return () => {
-            if (game.current && phaseNow.current !== "ready") setProgress({ x: game.current.checkpoint })
+            if (game.current && phaseNow.current !== "ready") setProgress({ x: game.current.checkpoint, hour: game.current.hour })
             game.current?.destroy()
             game.current = null
             sound.current?.destroy()
@@ -195,6 +197,7 @@ export function GameHome() {
             held.current.touch.clear()
         }
         sound.current?.play(getProgress().sound)
+        game.current.clock = true
         game.current.play()
         go("playing")
     }, [go])
@@ -205,7 +208,7 @@ export function GameHome() {
         if (status !== "ready" || game.current) return
         const roof = new URLSearchParams(window.location.search).get("roof")
         const door = doors.find((d) => d.href === `/${roof}`)
-        place(door?.x ?? START_X)
+        place(door?.x ?? START_X, door ? getProgress().hour : null)
         if (door) {
             window.history.replaceState(null, "", "/")
             start()
@@ -216,7 +219,7 @@ export function GameHome() {
         if (phaseNow.current !== "playing") return
         game.current?.pause()
         sound.current?.pause()
-        setProgress({ x: game.current?.checkpoint ?? null })
+        setProgress({ x: game.current?.checkpoint ?? null, hour: game.current?.hour ?? null })
         go("paused")
     }, [go])
 
@@ -272,11 +275,13 @@ export function GameHome() {
         window.addEventListener("keydown", down)
         window.addEventListener("keyup", up)
         window.addEventListener("blur", pause)
+        window.addEventListener(PAUSE_GAME, pause)
         document.addEventListener("visibilitychange", onHide)
         return () => {
             window.removeEventListener("keydown", down)
             window.removeEventListener("keyup", up)
             window.removeEventListener("blur", pause)
+            window.removeEventListener(PAUSE_GAME, pause)
             document.removeEventListener("visibilitychange", onHide)
         }
     }, [pause, start, sync])
@@ -310,6 +315,14 @@ export function GameHome() {
         return () => cancelAnimationFrame(raf)
     }, [start, pause, sync])
 
+    // The site's day and night switch moves the clock over the rooftops too
+    const { resolvedTheme } = useTheme()
+    const themeBefore = useRef(resolvedTheme)
+    useEffect(() => {
+        if (themeBefore.current && resolvedTheme && themeBefore.current !== resolvedTheme) game.current?.skipTo(resolvedTheme === "dark" ? 21.5 : 9.5)
+        themeBefore.current = resolvedTheme
+    }, [resolvedTheme])
+
     // Through a door: fade out, then on to the page
     useEffect(() => {
         if (!leaving) return
@@ -319,7 +332,7 @@ export function GameHome() {
     }, [leaving, router, calm])
 
     const newGame = () => {
-        setProgress({ lit: [], skills: [], cleared: [], takes: 1, x: null })
+        setProgress({ lit: [], skills: [], cleared: [], takes: 1, x: null, hour: null })
         place(START_X)
         game.current?.pause()
         start()
@@ -359,14 +372,14 @@ export function GameHome() {
     const reel = near?.kind === "cinema" ? cinemas[near.index].reel : null
     const nearLit = !!reel && progress.lit.includes(reel.slug)
     const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : "Switch on the projector"
-    const pad = "pointer-events-auto flex h-16 w-16 touch-none items-center justify-center border border-reel-bone/40 bg-reel-ink/60 text-reel-bone active:border-reel-sodium active:text-reel-sodium"
+    const pad = "pointer-events-auto flex pixel-btn h-16 w-16 touch-none items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
 
     return (
         <section
             ref={stage}
             data-level
-            aria-label="The Projectionist, a playable introduction to Steev Thomas"
+            aria-label={`${GAME_NAME}, a playable introduction to Steev Thomas`}
             className="game-screen reel-night relative -mt-14 h-[100svh] min-h-[20rem] overflow-hidden bg-reel-ink text-reel-bone"
             onPointerDown={() => sound.current?.wake()}
         >
@@ -393,31 +406,37 @@ export function GameHome() {
 
             {/* His name, in the sky */}
             <div ref={title} className="pointer-events-none absolute left-4 top-[4.5rem] will-change-transform sm:left-[5vw] sm:top-[max(4rem,10svh)]">
-                <h1 className={cn("font-display text-[clamp(4.25rem,min(15vw,25svh),15rem)] short:!text-[21svh] font-medium leading-[0.8] tracking-[-0.04em] transition-opacity duration-700", phase !== "ready" && "opacity-20")}>
+                <h1 className={cn("font-display text-[min(23vw,23svh,14rem)] short:!text-[21svh] game-title leading-[0.72] transition-opacity duration-700", phase !== "ready" && "opacity-20")}>
                     Steev <span className="block pl-[0.55em] italic">Thomas</span>
                 </h1>
+                {phase === "ready" && (
+                    <p className="pixel ml-auto mt-5 w-fit bg-reel-ink/85 px-3 pb-1 pt-1.5 font-display text-[min(6.6vw,5svh,2.4rem)] leading-tight sm:mt-7 sm:px-4 short:!mt-3 short:!text-xl">
+                        <span className="text-reel-bone/75">in </span>{GAME_NAME}
+                    </p>
+                )}
             </div>
 
             {/* Opening shot */}
             {phase === "ready" && (
                 <div className="absolute inset-x-4 bottom-28 flex flex-col gap-4 sm:inset-x-[5vw] sm:bottom-8 sm:pr-48 lg:flex-row lg:items-end lg:justify-between lg:gap-12 [@media(pointer:fine)]:bottom-8 short:!bottom-3 short:!px-40">
-                    <p className="max-w-lg font-serif text-base leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
+                    <p className="max-w-lg font-sans text-base leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
                         Full stack developer in Manchester.{" "}
                         <span className="hidden sm:inline">Four years shipping production web apps. The city&apos;s lost its power, and four</span>
-                        <span className="sm:hidden">Four</span> cinemas up here show what I&apos;ve built.
+                        <span className="sm:hidden">Four</span> cinemas up here show what I&apos;ve built.{" "}
+                        <button type="button" onClick={howToPlay} className="hidden min-h-11 underline decoration-reel-sodium decoration-2 underline-offset-4 [@media(pointer:coarse)]:inline">How to play</button>
                     </p>
                     <div className="flex flex-col gap-3 lg:items-end">
-                        <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 font-serif text-base [@media(pointer:fine)]:flex short:!hidden">
-                            <span className="flex items-center gap-1.5"><Key>←</Key><Key>→</Key> run</span>
-                            <span className="flex items-center gap-1.5"><Key>Space</Key> jump</span>
-                            <span className="flex items-center gap-1.5"><Key>F</Key> light beam</span>
-                            <span className="flex items-center gap-1.5"><Key>E</Key> use</span>
+                        <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 font-sans text-base [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] [@media(pointer:fine)]:flex short:!hidden">
+                            <span className="flex items-center gap-2.5"><Key>←</Key><Key>→</Key> run</span>
+                            <span className="flex items-center gap-2.5"><Key>Space</Key> jump</span>
+                            <span className="flex items-center gap-2.5"><Key>F</Key> light beam</span>
+                            <span className="flex items-center gap-2.5"><Key>E</Key> use</span>
                         </div>
-                        <div className="flex flex-wrap gap-2 lg:justify-end">
+                        <div className="flex flex-wrap gap-4 lg:justify-end">
                             {status === "error" && <button type="button" onClick={load} className={cn(button, primary)}>The film jammed. Try again</button>}
                             <button type="button" onClick={() => show("work")} className={cn(button, "max-sm:px-4", status !== "error" && primary)}>Skip to the work</button>
                             {savedFurtherOn && status === "ready" && (
-                                <button type="button" onClick={() => { place(getProgress().x ?? START_X); start() }} className={button}>Carry on from last time</button>
+                                <button type="button" onClick={() => { place(getProgress().x ?? START_X, getProgress().hour); start() }} className={button}>Carry on from last time</button>
                             )}
                             <button type="button" onClick={toggleBugs} aria-pressed={!progress.bugs} title="Play with or without the bugs" className={cn(button, "max-sm:px-4")}>
                                 {progress.bugs ? "Just explore" : "Bring the bugs back"}
@@ -429,8 +448,8 @@ export function GameHome() {
 
             {/* HUD */}
             {phase === "playing" && (
-                <div className="pointer-events-none absolute inset-x-0 top-14 flex items-start justify-between gap-3 px-4 pt-2 sm:px-8">
-                    <div className={cn(mono, "flex flex-wrap items-center gap-x-5 gap-y-1 [text-shadow:0_0_8px_rgb(var(--reel-ink))]")}>
+                <div className="pointer-events-none absolute inset-x-0 top-14 flex items-start justify-between gap-3 px-5 pt-3 sm:px-8">
+                    <div className={cn(mono, "flex flex-wrap items-center gap-x-5 pixel gap-y-1 bg-reel-ink/80 px-3")}>
                         <span className="flex min-h-11 items-center text-reel-sodium">Take {String(progress.takes).padStart(2, "0")}</span>
                         {progress.bugs && (
                             <span className="flex items-center gap-1" role="img" aria-label={`${hits} of ${MAX_HITS} lights left`}>
@@ -451,7 +470,7 @@ export function GameHome() {
                             Skills {progress.skills.length}/{skills.length}
                         </button>
                     </div>
-                    <div className="pointer-events-auto flex items-center">
+                    <div className="pixel pointer-events-auto flex items-center bg-reel-ink/80 pl-1">
                         <button type="button" onClick={() => show("work")} className={cn(mono, "min-h-11 whitespace-nowrap px-2 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium")}>
                             Skip<span className="hidden sm:inline"> to the work</span>
                         </button>
@@ -470,15 +489,15 @@ export function GameHome() {
                     aria-live="polite"
                 >
                     {reel && nearLit ? (
-                        <div className="flex flex-col gap-3 border border-reel-bone/20 bg-reel-ink/85 p-4 duration-500 animate-in fade-in slide-in-from-bottom-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:p-5 short:!items-center short:!p-3">
+                        <div className="flex flex-col pixel gap-3 bg-reel-ink/90 p-4 duration-500 animate-in fade-in slide-in-from-bottom-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:p-5 short:!items-center short:!p-3">
                             <div>
                                 <p className="font-display text-2xl leading-none sm:text-3xl">{reel.title}</p>
-                                <p className="mt-2 font-serif text-sm leading-snug text-reel-bone/80 sm:text-base short:hidden">{reel.logline}</p>
+                                <p className="mt-2 font-sans text-sm leading-snug text-reel-bone/80 sm:text-base short:hidden">{reel.logline}</p>
                             </div>
-                            <button type="button" onClick={() => openPanel("story")} className={cn(button, "shrink-0 border-reel-sodium text-reel-sodium")}>Read the story</button>
+                            <button type="button" onClick={() => openPanel("story")} className={cn(button, "pixel-hot shrink-0 text-reel-sodium")}>Read the story</button>
                         </div>
                     ) : guarding > 0 ? (
-                        <p className={cn(mono, "mx-auto w-fit border border-[#8fe3f5]/50 bg-reel-ink/85 px-5 py-4 text-center text-[#c9f4ff]")}>
+                        <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-[#c9f4ff]")}>
                             {guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear {guarding === 1 ? "it" : "them"} to switch on
                         </p>
                     ) : (
@@ -490,7 +509,7 @@ export function GameHome() {
                                 game.current?.interact()
                             }}
                             onClick={(e) => e.detail === 0 && game.current?.interact()}
-                            className={cn(mono, "mx-auto flex min-h-12 items-center gap-3 border border-reel-sodium bg-reel-ink/85 px-5 text-reel-bone hover:text-reel-sodium")}
+                            className={cn(mono, "pixel-btn pixel-hot mx-auto flex min-h-12 items-center gap-3 bg-reel-ink/90 px-5 pb-1 text-reel-bone hover:text-reel-sodium")}
                         >
                             <span className="hidden [@media(pointer:fine)]:inline"><Key>E</Key></span>
                             {prompt}
@@ -501,7 +520,7 @@ export function GameHome() {
 
             {/* Clapperboard flash after a retake */}
             {phase === "playing" && slate > 0 && (
-                <p key={slate} aria-hidden className="game-slate pointer-events-none absolute inset-x-0 top-[26%] text-center font-display text-6xl italic sm:text-8xl">
+                <p key={slate} aria-hidden className="game-slate pointer-events-none absolute inset-x-0 top-[26%] game-title text-center font-display text-6xl sm:text-8xl">
                     Cut! <span className="text-reel-sodium">Take {progress.takes}</span>
                 </p>
             )}
@@ -509,13 +528,13 @@ export function GameHome() {
             {/* Touch controls */}
             {(phase === "playing" || phase === "ready") && status === "ready" && (
                 <div className="pointer-events-none absolute inset-x-4 bottom-6 hidden justify-between [@media(pointer:coarse)]:flex">
-                    <div className="flex gap-3">
+                    <div className="flex gap-4">
                         <button type="button" aria-label="Run left" className={pad} {...touch("left")}><ArrowLeft /></button>
                         <button type="button" aria-label="Run right" className={pad} {...touch("right")}><ArrowRight /></button>
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex gap-4">
                         {progress.bugs && <button type="button" aria-label="Fire the light beam" className={cn(pad, "text-reel-sodium")} {...touch("fire")}><Sun /></button>}
-                        <button type="button" aria-label="Jump" className={cn(pad, "border-reel-sodium/70")} {...touch("jump")}><ArrowUp /></button>
+                        <button type="button" aria-label="Jump" className={cn(pad, "pixel-hot")} {...touch("jump")}><ArrowUp /></button>
                     </div>
                 </div>
             )}
@@ -524,11 +543,12 @@ export function GameHome() {
 
             {phase === "paused" && !panel && !leaving && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-reel-ink/80 px-4 pt-14">
-                    <h2 className="font-display text-6xl italic sm:text-8xl short:!text-4xl">Intermission</h2>
-                    <div className="flex max-w-xl flex-wrap justify-center gap-3">
+                    <h2 className="game-title font-display text-6xl sm:text-8xl short:!text-4xl">Intermission</h2>
+                    <div className="flex max-w-xl flex-wrap justify-center gap-4">
                         <button type="button" onClick={start} className={cn(button, primary)}>Resume</button>
                         <button type="button" onClick={toggleBugs} className={button}>Bugs: {progress.bugs ? "on" : "off"}</button>
                         <button type="button" onClick={toggleSound} className={button}>Sound: {progress.sound ? "on" : "off"}</button>
+                        <button type="button" onClick={howToPlay} className={button}>How to play</button>
                         <button type="button" onClick={newGame} className={button}>Start again</button>
                         <button type="button" onClick={() => show("work")} className={button}>Skip to the work</button>
                     </div>
@@ -540,12 +560,12 @@ export function GameHome() {
                     className="absolute inset-0 flex flex-col items-center justify-end bg-cover bg-center px-6 pb-[9vh] text-center duration-1000 animate-in fade-in"
                     style={{ backgroundImage: "linear-gradient(to top, rgb(var(--reel-ink)) 8%, rgb(var(--reel-ink) / 0.7) 45%, transparent 75%), url(/cinema/hero-plate.webp)" }}
                 >
-                    <h2 className="font-display text-[clamp(3rem,9vw,8rem)] italic leading-[0.9]">The city&apos;s back on.</h2>
-                    <p className="mt-6 max-w-lg font-serif text-lg text-reel-bone/85 sm:text-xl short:hidden">
+                    <h2 className="game-title font-display text-[clamp(3rem,9vw,8rem)] leading-[0.95]">The city&apos;s back on.</h2>
+                    <p className="mt-6 max-w-lg font-sans text-lg text-reel-bone/85 sm:text-xl short:hidden">
                         Four screens lit in {progress.takes === 1 ? "a single take" : `${progress.takes} takes`}, with {progress.skills.length} of {skills.length} skill reels found.
                         If you have a screen that needs lighting, I&apos;d like to hear about it.
                     </p>
-                    <div className="mt-8 flex flex-wrap justify-center gap-3">
+                    <div className="mt-8 flex flex-wrap justify-center gap-4">
                         <button type="button" onClick={() => show("contact")} className={cn(button, primary)}>Get in touch</button>
                         <Link href="/projects" className={button}>All projects</Link>
                         <button type="button" onClick={start} className={button}>Keep exploring</button>
@@ -566,22 +586,22 @@ export function GameHome() {
                     <Dialog.Overlay className="fixed inset-0 z-[90] bg-black/70" />
                     <Dialog.Content
                         aria-describedby={undefined}
-                        className="reel-night fixed left-1/2 top-1/2 z-[95] max-h-[88dvh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border border-reel-bone/20 bg-reel-ink p-6 text-reel-bone outline-none sm:p-10"
+                        className="reel-night fixed left-1/2 top-1/2 z-[95] max-h-[88dvh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 pixel overflow-y-auto bg-reel-ink p-6 text-reel-bone outline-none sm:p-10"
                     >
                         {panel === "story" && reel ? (
                             <>
                                 <Dialog.Title className="pr-10 font-display text-5xl leading-none sm:text-6xl">{reel.title}</Dialog.Title>
-                                <p className="mt-3 font-serif text-lg italic text-reel-bone/75">{reel.logline}</p>
+                                <p className="mt-3 font-sans text-lg italic text-reel-bone/75">{reel.logline}</p>
                                 <ol className="mt-8 space-y-7">
                                     {reel.acts.map((act) => (
                                         <li key={act.label}>
                                             <h3 className="font-display text-2xl leading-tight sm:text-3xl">{act.heading}</h3>
-                                            <p className="mt-2 font-serif text-lg leading-relaxed text-reel-bone/80">{act.body}</p>
+                                            <p className="mt-2 font-sans text-lg leading-relaxed text-reel-bone/80">{act.body}</p>
                                         </li>
                                     ))}
                                 </ol>
-                                <p className="mt-8 font-mono text-xs leading-relaxed text-reel-bone/70">{reel.stack.join(", ")}</p>
-                                <div className="mt-8 flex flex-wrap gap-3">
+                                <p className="mt-8 text-base text-reel-bone/75">{reel.stack.join(", ")}</p>
+                                <div className="mt-8 flex flex-wrap gap-4">
                                     <Link href={`/projects/${reel.slug}`} className={cn(button, primary)}>Open the project</Link>
                                     <Dialog.Close className={button}>Back to the roof</Dialog.Close>
                                 </div>
@@ -589,7 +609,7 @@ export function GameHome() {
                         ) : (
                             <>
                                 <Dialog.Title className="pr-10 font-display text-5xl leading-none sm:text-6xl">Skills</Dialog.Title>
-                                <p className="mt-3 font-serif text-lg text-reel-bone/75">
+                                <p className="mt-3 font-sans text-lg text-reel-bone/75">
                                     {progress.skills.length === skills.length ? "Every reel found." : `${progress.skills.length} of ${skills.length} reels found. The lit ones are yours.`}
                                 </p>
                                 <ul className="mt-6 grid gap-x-10 sm:grid-cols-2">

@@ -72,7 +72,7 @@ export default function ProjectsPage() {
                         <Search className="absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-reel-bone/40" />
                         <input
                             placeholder="Search the filmography…"
-                            className="w-full border-b border-reel-bone/25 bg-transparent py-2 pl-7 font-serif text-lg text-reel-bone placeholder:text-reel-bone/35 focus:border-reel-sodium focus:outline-none"
+                            className="w-full border-b border-reel-bone/25 bg-transparent py-2 pl-7 font-sans text-lg text-reel-bone placeholder:text-reel-bone/35 focus:border-reel-sodium focus:outline-none"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -80,13 +80,13 @@ export default function ProjectsPage() {
                     {selectedTags.length > 0 && (
                         <button
                             onClick={() => setSelectedTags([])}
-                            className="inline-flex items-center gap-1 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-reel-sodium hover:underline"
+                            className="inline-flex items-center gap-1 py-2 font-pixel text-xs uppercase tracking-[0.02em] text-reel-sodium hover:underline"
                         >
                             Clear filters <X className="h-3 w-3" />
                         </button>
                     )}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-3.5">
                     {allTags.map((tag) => {
                         const on = selectedTags.includes(tag)
                         return (
@@ -94,10 +94,10 @@ export default function ProjectsPage() {
                                 key={tag}
                                 onClick={() => toggleTag(tag)}
                                 aria-pressed={on}
-                                className={`border px-3 py-2.5 font-mono sm:py-1 text-[10px] uppercase tracking-[0.15em] transition-colors ${
+                                className={`pixel-btn px-3 pb-3 pt-2 text-sm font-semibold sm:pb-1.5 sm:pt-0.5 ${
                                     on
-                                        ? "border-reel-sodium bg-reel-sodium text-reel-ink"
-                                        : "border-reel-bone/15 text-reel-bone/60 hover:border-reel-sodium/60 hover:text-reel-bone"
+                                        ? "pixel-go"
+                                        : "text-reel-bone/75 hover:text-reel-bone"
                                 }`}
                             >
                                 {tag}
@@ -118,7 +118,7 @@ export default function ProjectsPage() {
                                 setSearchQuery("")
                                 setSelectedTags([])
                             }}
-                            className="mt-3 font-mono text-[11px] uppercase tracking-[0.25em] text-reel-sodium hover:underline"
+                            className="mt-3 font-pixel text-xs uppercase tracking-[0.02em] text-reel-sodium hover:underline"
                         >
                             Clear all filters
                         </button>

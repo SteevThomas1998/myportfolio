@@ -36,7 +36,7 @@ function measure(track: HTMLElement) {
 
 /**
  * The story so far as a side-scrolling level. Scrolling down runs the
- * projectionist from Kerala to Manchester, and each place's lights come on as
+ * character from Kerala to Manchester, and each place's lights come on as
  * he gets there. Visitors who prefer less motion get the same chapters stacked.
  */
 export function StoryLevel() {
@@ -156,15 +156,15 @@ export function StoryLevel() {
                                     i === at ? "visible opacity-100" : cn("invisible opacity-0", i < at ? "-translate-x-10" : "translate-x-10")
                                 )}
                             >
-                                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-reel-bone/80 sm:text-xs">
+                                <p className="font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/80 sm:text-[13px]">
                                     <span className="text-reel-sodium">{stop.years}</span> {stop.place}
                                 </p>
                                 <h2 className="mt-3 font-display text-[clamp(2.25rem,5.5vw,5rem)] leading-[0.95]">{stop.heading}</h2>
-                                <p className="mt-4 max-w-xl font-serif text-base leading-relaxed text-reel-bone/85 sm:text-xl">{stop.body}</p>
+                                <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-reel-bone/85 sm:text-xl">{stop.body}</p>
                                 {i === stops.length - 1 && (
                                     <Link
                                         href="/?roof=about"
-                                        className="mt-5 inline-flex min-h-11 items-center border border-reel-sodium bg-reel-ink/50 px-5 font-mono text-xs uppercase tracking-[0.18em] text-reel-sodium outline-none hover:bg-reel-sodium hover:text-reel-ink focus-visible:bg-reel-sodium focus-visible:text-reel-ink"
+                                        className="mt-5 inline-flex pixel-btn pixel-hot min-h-11 items-center bg-reel-ink/85 px-5 pb-1 font-pixel text-[13px] uppercase tracking-[0.02em] text-reel-sodium hover:text-reel-bone"
                                     >
                                         Carry on across the rooftops
                                     </Link>
@@ -182,7 +182,7 @@ export function StoryLevel() {
                                 onClick={() => goTo(i)}
                                 aria-current={i === at ? "step" : undefined}
                                 className={cn(
-                                    "flex min-h-11 items-center gap-3 font-serif text-lg outline-none [text-shadow:0_1px_10px_rgb(var(--reel-ink)),0_0_3px_rgb(var(--reel-ink))] hover:text-reel-sodium focus-visible:text-reel-sodium",
+                                    "flex min-h-11 items-center gap-3 font-sans text-lg outline-none [text-shadow:0_1px_10px_rgb(var(--reel-ink)),0_0_3px_rgb(var(--reel-ink))] hover:text-reel-sodium focus-visible:text-reel-sodium",
                                     i === at ? "text-reel-bone" : "text-reel-bone/80"
                                 )}
                             >
