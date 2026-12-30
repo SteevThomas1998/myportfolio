@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Sun } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Sun } from "lucide-react"
 
 const ICONS: Record<string, [typeof Sun, string]> = {
     "←": [ArrowLeft, "Left arrow"],
     "→": [ArrowRight, "Right arrow"],
     "↑": [ArrowUp, "Up arrow"],
+    "↓": [ArrowDown, "Down arrow"],
     "☀": [Sun, "Light button"],
 }
 
