@@ -1,5 +1,5 @@
 import { createCombat, MAX_HITS, type Bug, type CombatEvent } from "./combat"
-import { crossing, daylight, later, START_HOUR, type Sky } from "./daylight"
+import { crossing, daylight, later, START_HOUR, sweep, untilNext, type Sky } from "./daylight"
 import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PHONE_H, phone, PROJECTOR_H, SCREEN_W, skills, START_X, WORLD_END } from "./level"
 import { respawn, spawn, step, STEP, type Input } from "./physics"
 
@@ -131,8 +131,13 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
     let last = 0
     let hour = START_HOUR
     let running = false
-    /** Hours to skip through quickly: to a saved time, or when the site's day and night switch is used */
-    let skip = ((save.hour ?? START_HOUR) - START_HOUR + 24) % 24
+    /** A quick run to another time: a saved one, or when the site's day and night switch is used */
+    let run: (ReturnType<typeof sweep> & { time: number }) | null = null
+    if (save.hour !== null) {
+        // Back or forward to it, whichever is nearer
+        const ahead = (save.hour - START_HOUR + 24) % 24
+        run = { ...sweep(START_HOUR, ahead > 12 ? ahead - 24 : ahead), time: 0 }
+    }
     let sky = daylight(hour)
     /** The middle distance under the current haze, redrawn only as the haze changes */
     const haze = document.createElement("canvas")
@@ -175,11 +180,11 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         time += dt
         // It stays dusk until the other skies have arrived
         const skies = art.night && art.dawn && art.day
-        if (skies && running) hour = later(hour, dt)
-        if (skies && skip > 0) {
-            const by = calm ? skip : Math.min(skip, Math.max(0.4, skip) * dt * 2.4)
-            skip -= by
-            hour = (hour + by) % 24
+        if (skies && running && !run) hour = later(hour, dt)
+        if (skies && run) {
+            run.time += calm ? run.length : dt
+            hour = run.at(run.time / run.length)
+            if (run.time >= run.length) run = null
         }
         sky = daylight(hour)
         acc = Math.min(acc + dt, 0.1)
@@ -223,13 +228,21 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         }
 
         litFor.forEach((t, i) => {
-            if (t !== null) litFor[i] = t + dt
+            if (t === null) return
+            litFor[i] = t + dt
+            if (t > LEADER || t + dt <= LEADER) return
+            // As the picture comes on, the day moves on with it. The last one
+            // brings dusk, when the whole city's lights show best.
+            const all = litFor.every((l) => l !== null)
+            const ahead = all ? (START_HOUR - hour + 24) % 24 : untilNext(hour)
+            run = { ...sweep(hour, ahead), time: 0 }
         })
         const on = litFor.filter((t) => t !== null && t > LEADER).length
         power += (on / cinemas.length - power) * Math.min(1, dt * 1.4)
         if (finale >= 0 && on === cinemas.length) {
             finale += dt
-            if (finale > 2.6) {
+            // Time to watch the lights come up across the city
+            if (finale > 5) {
                 finale = -1
                 onEvent({ type: "finale" })
             }
@@ -725,10 +738,10 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         // Rain, in screen space with a little drag from the camera
         ctx.setTransform(s, 0, 0, s, 0, 0)
         ctx.lineWidth = 1.3
-        for (const r of rain.slice(0, Math.round(rain.length * sky.rain))) {
+        for (const r of sky.rain > 0.02 ? rain : []) {
             const y = ((r.y + time * (0.9 + r.z)) % 1) * (view + 80) - 40
             const x = ((((r.x * vw * 1.3 - left * r.z * 0.9 - y * 0.12) % (vw + 40)) + vw + 40) % (vw + 40)) - 20
-            ctx.strokeStyle = `rgba(170,200,240,${0.1 + r.z * 0.16})`
+            ctx.strokeStyle = `rgba(170,200,240,${(0.1 + r.z * 0.16) * sky.rain})`
             ctx.beginPath()
             ctx.moveTo(x, y)
             ctx.lineTo(x - 4 * r.z, y + 34 * r.z)
@@ -770,7 +783,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
             return Math.round(player.grounded ? player.x : player.roof.x + 120)
         },
         get hour() {
-            return (hour + skip) % 24
+            return run ? run.at(1) : hour
         },
         /** Start or stop the clock. It waits at dusk until the first step. */
         set clock(on: boolean) {
@@ -778,7 +791,7 @@ export function createGame({ canvas, art, calm, bugs, onEvent, onFrame, ...save 
         },
         /** Skip forward to an hour, passing through the times between */
         skipTo(to: number) {
-            skip = (to - hour + 24) % 24
+            run = { ...sweep(hour, (to - hour + 24) % 24), time: 0 }
         },
         play() {
             cancelAnimationFrame(raf)

@@ -29,6 +29,9 @@ const KEYS: Record<string, Control> = {
     KeyF: "fire", KeyJ: "fire",
 }
 
+/** Keys the game doesn't use that would scroll the page. They work again once paused. */
+const SCROLL_KEYS = ["ArrowDown", "PageDown", "PageUp", "Home", "End"]
+
 const mono = "font-pixel text-xs uppercase tracking-[0.02em]"
 const button =
     `${mono} pixel-btn inline-flex min-h-11 items-center justify-center bg-reel-ink/85 px-5 pb-1 text-reel-bone hover:text-reel-sodium focus-visible:text-reel-sodium`
@@ -231,8 +234,12 @@ export function GameHome() {
                 document.documentElement.toggleAttribute("data-stage", entry.intersectionRatio > 0.4)
                 if (entry.intersectionRatio < 0.4) {
                     pause()
+                    sound.current?.pause()
                     if (phaseNow.current === "ready") game.current?.pause()
-                } else if (phaseNow.current === "ready") game.current?.play()
+                } else if (phaseNow.current === "ready") {
+                    game.current?.play()
+                    sound.current?.wake()
+                }
             },
             { threshold: [0, 0.4, 0.6] }
         )
@@ -260,6 +267,9 @@ export function GameHome() {
                 sound.current?.wake()
                 held.current.keys.add(control)
                 sync()
+            } else if (now === "playing" && SCROLL_KEYS.includes(e.code)) {
+                // A stray press mid-run mustn't scroll the game away
+                e.preventDefault()
             } else if (now === "playing" && !e.repeat) {
                 if (e.code === "KeyE") game.current.interact()
                 else if (e.code === "KeyP") pause()
@@ -271,7 +281,12 @@ export function GameHome() {
             held.current.keys.delete(control)
             sync()
         }
-        const onHide = () => document.hidden && pause()
+        const onHide = () => {
+            if (document.hidden) {
+                pause()
+                sound.current?.pause()
+            } else if (phaseNow.current === "ready" && inView()) sound.current?.wake()
+        }
         window.addEventListener("keydown", down)
         window.addEventListener("keyup", up)
         window.addEventListener("blur", pause)
@@ -375,6 +390,13 @@ export function GameHome() {
     const pad = "pointer-events-auto flex pixel-btn h-16 w-16 touch-none items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
 
+    const musicSwitch = (
+        <button type="button" onClick={toggleSound} aria-label={progress.sound ? "Turn the music off" : "Turn the music on"} className={cn(mono, "flex min-h-11 min-w-11 items-center justify-center gap-2 px-2.5 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium", progress.sound && "text-reel-sodium")}>
+            {progress.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+            <span className={cn(phase === "playing" && "hidden sm:inline")}>Music {progress.sound ? "on" : "off"}</span>
+        </button>
+    )
+
     return (
         <section
             ref={stage}
@@ -446,6 +468,10 @@ export function GameHome() {
                 </div>
             )}
 
+            {phase === "ready" && status === "ready" && (
+                <div className="pixel absolute right-5 top-[4.25rem] bg-reel-ink/80 sm:right-8">{musicSwitch}</div>
+            )}
+
             {/* HUD */}
             {phase === "playing" && (
                 <div className="pointer-events-none absolute inset-x-0 top-14 flex items-start justify-between gap-3 px-5 pt-3 sm:px-8">
@@ -474,9 +500,7 @@ export function GameHome() {
                         <button type="button" onClick={() => show("work")} className={cn(mono, "min-h-11 whitespace-nowrap px-2 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium")}>
                             Skip<span className="hidden sm:inline"> to the work</span>
                         </button>
-                        <button type="button" onClick={toggleSound} className={chip} aria-label={progress.sound ? "Turn sound off" : "Turn sound on"}>
-                            {progress.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-                        </button>
+                        {musicSwitch}
                         <button type="button" onClick={pause} className={chip} aria-label="Pause"><Pause className="h-5 w-5" /></button>
                     </div>
                 </div>
@@ -547,7 +571,7 @@ export function GameHome() {
                     <div className="flex max-w-xl flex-wrap justify-center gap-4">
                         <button type="button" onClick={start} className={cn(button, primary)}>Resume</button>
                         <button type="button" onClick={toggleBugs} className={button}>Bugs: {progress.bugs ? "on" : "off"}</button>
-                        <button type="button" onClick={toggleSound} className={button}>Sound: {progress.sound ? "on" : "off"}</button>
+                        <button type="button" onClick={toggleSound} className={button}>Music: {progress.sound ? "on" : "off"}</button>
                         <button type="button" onClick={howToPlay} className={button}>How to play</button>
                         <button type="button" onClick={newGame} className={button}>Start again</button>
                         <button type="button" onClick={() => show("work")} className={button}>Skip to the work</button>

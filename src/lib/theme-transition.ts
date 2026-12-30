@@ -34,8 +34,11 @@ export async function switchTheme(next: Theme, setTheme: (theme: string) => void
 
     if (next !== current) unlock("day-for-night")
 
+    // Over the game, its own sky makes the change; a wipe across it would show two times at once
+    const overGame = root.hasAttribute("data-stage")
+
     // A hidden tab renders no frames, so a view transition there would stall.
-    if (next === current || reduce || !document.startViewTransition || document.visibilityState !== "visible") {
+    if (next === current || reduce || overGame || !document.startViewTransition || document.visibilityState !== "visible") {
         setTheme(next)
         return
     }

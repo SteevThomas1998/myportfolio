@@ -12,7 +12,7 @@ export const GOAL =
 
 export const STEPS = [
     "Two or three bugs guard each cinema, and they shoot first. Jump the static or answer with your light beam. Three hits fix a bug.",
-    "Once the bugs are gone, use the projector to light the screen and read the project's story.",
+    "Once the bugs are gone, use the projector to light the screen and read the project's story. Every screen you light moves the day on: night, sunrise, midday, dusk.",
     "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
     "Fall or lose all three lights and it's another take, from the same roof.",
 ]

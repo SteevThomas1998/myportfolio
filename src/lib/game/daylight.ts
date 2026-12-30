@@ -66,8 +66,44 @@ export function daylight(hour: number) {
 
 export const later = (hour: number, seconds: number) => (hour + (seconds * 24) / DAY_LENGTH) % 24
 
+/** The times a lit cinema moves the day on to: daybreak, midday, dusk and night */
+const TIMES = [6.2, 11, START_HOUR, 22.5]
+
+/** Hours until the next of those times that will look clearly different from now */
+export const untilNext = (hour: number) => Math.min(...TIMES.map((t) => (t - hour + 24) % 24).filter((h) => h > 2.5))
+
 /** Where the sun or moon is on its way over: 0 rising, 1 setting, null when down */
 export function crossing(hour: number, rise: number, set: number) {
     const t = ((hour - rise + 24) % 24) / ((set - rise + 24) % 24)
     return t < 1 ? t : null
+}
+
+/**
+ * A smooth run through the hours, forwards or back. It gives its time to
+ * sunrise and sunset, and skims the hours when the sky hardly changes.
+ */
+export function sweep(from: number, hours: number) {
+    const STEPS = 240
+    const wrap = (h: number) => ((h % 24) + 24) % 24
+    const travelled = [0]
+    let sun = daylight(wrap(from)).sun
+    for (let i = 1; i <= STEPS; i++) {
+        const now = daylight(wrap(from + (hours * i) / STEPS))
+        // Most time goes to the hours when the light itself changes fastest
+        travelled.push(travelled[i - 1] + (Math.abs(hours) / STEPS) * (now.blend > 0 ? 0.8 : 0.2) + Math.abs(now.sun - sun) * 1.8)
+        sun = now.sun
+    }
+    const total = travelled[STEPS]
+    return {
+        /** Seconds */
+        length: Math.min(4.8, 1.2 + total * 0.5),
+        /** The hour at a point from 0 to 1, easing in and out */
+        at(t: number) {
+            if (t >= 1 || !total) return wrap(from + hours)
+            const goal = total * (0.5 - Math.cos(Math.max(0, t) * Math.PI) / 2)
+            const i = Math.max(1, travelled.findIndex((d) => d >= goal))
+            const part = (goal - travelled[i - 1]) / (travelled[i] - travelled[i - 1])
+            return wrap(from + (hours * (i - 1 + part)) / STEPS)
+        },
+    }
 }
