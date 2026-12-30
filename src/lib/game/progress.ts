@@ -99,7 +99,8 @@ const OPEN = "projectionist:open"
 /** With `x`, skips the title screen and starts there, such as at a rooftop door */
 export const openGame = (x?: number) => window.dispatchEvent(new CustomEvent(OPEN, { detail: x }))
 export function onOpenGame(listener: (x?: number) => void) {
-    const handle = (e: Event) => listener((e as CustomEvent<number | undefined>).detail)
+    // An event sent without a detail carries null, not undefined
+    const handle = (e: Event) => listener((e as CustomEvent<number | null>).detail ?? undefined)
     window.addEventListener(OPEN, handle)
     return () => window.removeEventListener(OPEN, handle)
 }
