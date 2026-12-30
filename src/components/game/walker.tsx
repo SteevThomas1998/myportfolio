@@ -50,7 +50,10 @@ export function Walker() {
             const range = document.documentElement.scrollHeight - window.innerHeight
             const y = window.scrollY
             // On the home page he waits for the title menu to clear
-            const visible = pathname !== "/play" && range > 400 && (pathname !== "/" || y > window.innerHeight * 0.4)
+            // He steps aside where a scene has him running full size
+            const level = document.querySelector("[data-level]")?.getBoundingClientRect()
+            const starring = !!level?.height && level.top < window.innerHeight * 0.6 && level.bottom > window.innerHeight * 0.6
+            const visible = pathname !== "/play" && range > 400 && !starring && (pathname !== "/" || y > window.innerHeight * 0.4)
             setShown(visible)
             const progress = range > 0 ? Math.min(1, Math.max(0, y / range)) : 0
             // Windows light up to where he stands, then all of them at the end

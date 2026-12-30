@@ -138,6 +138,7 @@ export const allProjects: Project[] = [
             "Keyboard, touch and gamepad controls",
             "Rooftop doors that lead from the game to the site's pages and back",
             "A small projectionist who runs along with the scroll",
+            "An About page told as a level, from Kerala to Manchester",
             "Scroll-driven film scenes built with Framer Motion",
             "Daybreak and dusk versions of the city, swapped with the theme",
             "Ten trophies hidden around the site",
