@@ -167,7 +167,7 @@ export function ChatBot() {
                 onClick={() => setIsOpen(!isOpen)}
                 aria-expanded={isOpen}
                 aria-label={isOpen ? "Close AI assistant" : "Open AI assistant"}
-                className="group fixed bottom-8 right-4 z-50 flex h-12 items-center gap-3 border border-reel-bone/20 bg-reel-ink/85 pl-3 pr-4 text-reel-bone shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md hover:border-reel-sodium"
+                className="chat-launcher group fixed bottom-8 right-4 z-50 flex h-12 items-center gap-3 border border-reel-bone/20 bg-reel-ink/85 pl-3 pr-4 text-reel-bone shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md hover:border-reel-sodium"
             >
                 <span className="relative flex h-7 w-7 items-center justify-center bg-reel-sodium text-reel-page">
                     {isOpen ? <X className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}

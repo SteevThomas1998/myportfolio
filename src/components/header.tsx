@@ -4,7 +4,7 @@ import Link from "next/link"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Button } from "@/components/ui/button"
 import { Menu, X } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Logo } from "@/components/logo"
@@ -36,18 +36,27 @@ const navLinks = [
     { href: "/blog", label: "Blog" },
     { href: "/about", label: "About" },
     { href: "/travel", label: "Travel" },
-    { href: "/play", label: "Play" },
+    { href: "/", label: "Play" },
 ]
 
 export function Header() {
     const [open, setOpen] = useState(false)
-    // The home page is a dark, full-bleed film; the header floats over it
+    // The home page opens in the game, which is always night; the header floats over it
     const pathname = usePathname()
-    const cinematic = pathname === "/"
+    const home = pathname === "/"
+    // ...until the page beneath the game scrolls up under it
+    const [past, setPast] = useState(false)
+    useEffect(() => {
+        const check = () => setPast(window.scrollY > window.innerHeight - 64)
+        check()
+        window.addEventListener("scroll", check, { passive: true })
+        return () => window.removeEventListener("scroll", check)
+    }, [pathname])
+    const cinematic = home && !past
 
     return (
         <>
-            <header className={cn("sticky top-0 z-50 w-full", cinematic ? "border-transparent bg-gradient-to-b from-reel-page/70 to-transparent" : "border-b border-reel-bone/10 bg-reel-page/80 backdrop-blur-md")}>
+            <header className={cn("sticky top-0 z-50 w-full", cinematic ? "reel-night bg-gradient-to-b from-reel-ink/80 to-transparent text-reel-bone" : "border-b border-reel-bone/10 bg-reel-page/80 backdrop-blur-md")}>
                 <div className="container flex h-14 max-w-screen-2xl items-center">
                     <div className="mr-4 hidden md:flex">
                         <Link href="/" className="mr-8 flex items-center py-1.5">
@@ -58,7 +67,7 @@ export function Header() {
                                 <Link
                                     key={link.href}
                                     href={link.href}
-                                    className={cn("font-mono text-[11px] uppercase tracking-[0.2em] transition-colors hover:text-reel-sodium", pathname.startsWith(link.href) ? "text-reel-bone" : "text-reel-bone/55")}
+                                    className={cn("font-mono text-[11px] uppercase tracking-[0.2em] transition-colors hover:text-reel-sodium", (link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)) ? "text-reel-bone" : "text-reel-bone/55")}
                                 >
                                     {link.label}
                                 </Link>

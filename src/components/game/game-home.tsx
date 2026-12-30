@@ -1,0 +1,612 @@
+"use client"
+
+import Image from "next/image"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react"
+import * as Dialog from "@radix-ui/react-dialog"
+import { useReducedMotion } from "framer-motion"
+import { ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX, X } from "lucide-react"
+import { MAX_HITS } from "@/lib/game/combat"
+import { createGame, loadArt, type Art, type Game, type GameEvent, type Spot } from "@/lib/game/engine"
+import { buildings, cinemas, doors, skills, START_X } from "@/lib/game/level"
+import { getProgress, setProgress, unlock, useProgress } from "@/lib/game/progress"
+import { createSound, type Sound } from "@/lib/game/sound"
+import { cn } from "@/lib/utils"
+
+/** ready: standing on the first roof under his name, waiting for a key */
+type Phase = "ready" | "playing" | "paused" | "finale"
+type Control = "left" | "right" | "jump" | "fire"
+const CONTROLS = ["left", "right", "jump", "fire"] as const
+
+const KEYS: Record<string, Control> = {
+    ArrowLeft: "left", KeyA: "left",
+    ArrowRight: "right", KeyD: "right",
+    ArrowUp: "jump", KeyW: "jump", Space: "jump",
+    KeyF: "fire", KeyJ: "fire",
+}
+
+const mono = "font-mono text-[11px] uppercase tracking-[0.18em]"
+const button =
+    `${mono} inline-flex min-h-11 items-center justify-center border border-reel-bone/40 bg-reel-ink/60 px-5 text-reel-bone outline-none hover:border-reel-sodium hover:text-reel-sodium focus-visible:border-reel-sodium focus-visible:text-reel-sodium`
+const primary = "border-reel-sodium bg-reel-sodium text-reel-ink hover:bg-reel-bone hover:text-reel-ink focus-visible:bg-reel-bone focus-visible:text-reel-ink"
+
+function Key({ children }: { children: ReactNode }) {
+    return <kbd className="inline-flex h-7 min-w-7 items-center justify-center border border-reel-bone/40 bg-reel-ink/60 px-2 font-mono text-xs text-reel-bone">{children}</kbd>
+}
+
+/** Scroll to a part of the page below the game */
+const show = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
+
+/**
+ * The home page opens inside The Projectionist. He stands on a rooftop under
+ * Steev's name, and the first key or tap sets him off. Each cinema he lights
+ * tells a project's story, the skill reels list the stack, and the phone box on
+ * the last roof leads to the contact form. Everything here is also written out
+ * on the page beneath, one press of "Skip to the work" away.
+ */
+export function GameHome() {
+    const router = useRouter()
+    const stage = useRef<HTMLElement>(null)
+    const canvasRef = useRef<HTMLCanvasElement>(null)
+    const title = useRef<HTMLDivElement>(null)
+    const game = useRef<Game | null>(null)
+    const art = useRef<Art | null>(null)
+    const sound = useRef<Sound | null>(null)
+    // Gamepad buttons on the last poll, so one press isn't read twice
+    const padBefore = useRef<boolean[]>([])
+    const held = useRef({ keys: new Set<Control>(), touch: new Set<Control>(), pad: new Set<Control>() })
+    const [phase, setPhase] = useState<Phase>("ready")
+    const phaseNow = useRef<Phase>("ready")
+    const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
+    const [near, setNear] = useState<Spot | null>(null)
+    const [guarding, setGuarding] = useState(0)
+    const [hits, setHits] = useState(MAX_HITS)
+    const [leaving, setLeaving] = useState<string | null>(null)
+    const [slate, setSlate] = useState(0)
+    const [panel, setPanel] = useState<"story" | "skills" | null>(null)
+    const progress = useProgress()
+    const calm = !!useReducedMotion()
+    const savedFurtherOn = progress.x !== null && progress.x > buildings[0].w
+
+    const go = useCallback((next: Phase) => {
+        phaseNow.current = next
+        setPhase(next)
+    }, [])
+
+    const sync = useCallback(() => {
+        if (!game.current) return
+        const { keys, touch, pad } = held.current
+        for (const c of CONTROLS) game.current.input[c] = keys.has(c) || touch.has(c) || pad.has(c)
+    }, [])
+
+    const onEvent = useCallback((e: GameEvent) => {
+        const s = sound.current
+        const saved = getProgress()
+        const retake = () => {
+            setProgress({ takes: saved.takes + 1 })
+            setSlate((n) => n + 1)
+        }
+        switch (e.type) {
+            case "jump": s?.jump(); break
+            case "land": s?.land(); break
+            case "beam": s?.beam(); break
+            case "static": s?.static(); break
+            case "near":
+                setNear(e.at)
+                setGuarding(e.at?.kind === "cinema" ? game.current?.guarding(e.at.index) ?? 0 : 0)
+                break
+            case "hit": s?.hit(); break
+            case "down": s?.fall(); retake(); break
+            case "fall": s?.fall(); retake(); break
+            case "fixed":
+                s?.fixed()
+                setGuarding((n) => n && (game.current?.guarding(e.bug.cinema) ?? 0))
+                break
+            case "cleared": {
+                setGuarding(0)
+                const slug = cinemas[e.index].reel.slug
+                const cleared = saved.cleared.includes(slug) ? saved.cleared : [...saved.cleared, slug]
+                setProgress({ cleared })
+                if (cleared.length === cinemas.length) unlock("debugger")
+                break
+            }
+            case "door":
+                s?.door()
+                game.current?.pause()
+                setLeaving(doors[e.index].href)
+                break
+            case "phone":
+                s?.door()
+                game.current?.pause()
+                go("paused")
+                show("contact")
+                break
+            case "skill": {
+                s?.skill()
+                const found = [...saved.skills, e.name]
+                setProgress({ skills: found })
+                if (found.length === skills.length) unlock("full-stack")
+                break
+            }
+            case "lit": {
+                s?.light()
+                const lit = [...saved.lit, cinemas[e.index].reel.slug]
+                setProgress({ lit, x: game.current?.checkpoint ?? null })
+                unlock("now-showing")
+                if (lit.length === cinemas.length) {
+                    unlock("full-house")
+                    if (saved.takes === 1) unlock("one-take")
+                }
+                break
+            }
+            case "finale":
+                game.current?.pause()
+                go("finale")
+        }
+        setHits(game.current?.hits ?? MAX_HITS)
+    }, [go])
+
+    /** Put him on a roof. The name and the city stay still until he moves. */
+    const place = useCallback((x: number) => {
+        if (!art.current || !canvasRef.current) return
+        const { lit, skills: found, bugs } = getProgress()
+        game.current?.destroy()
+        setNear(null)
+        setLeaving(null)
+        setHits(MAX_HITS)
+        game.current = createGame({
+            canvas: canvasRef.current, art: art.current, lit, skills: found, x, calm, bugs, onEvent,
+            onFrame: (left) => {
+                // His name hangs in the sky, further off than the rooftops
+                if (title.current) title.current.style.transform = `translate3d(${-left * 0.55}px, 0, 0)`
+            },
+        })
+        game.current.play()
+    }, [calm, onEvent])
+
+    const load = useCallback(() => {
+        setStatus("loading")
+        loadArt(window.innerWidth < 768).then(
+            (loaded) => {
+                art.current = loaded
+                setStatus("ready")
+            },
+            () => setStatus("error")
+        )
+    }, [])
+
+    useEffect(() => {
+        sound.current = createSound()
+        load()
+        return () => {
+            if (game.current && phaseNow.current !== "ready") setProgress({ x: game.current.checkpoint })
+            game.current?.destroy()
+            game.current = null
+            sound.current?.destroy()
+        }
+    }, [load])
+
+    const start = useCallback(() => {
+        if (!game.current || phaseNow.current === "playing") return
+        if (phaseNow.current === "ready") unlock("opening-night")
+        else {
+            held.current.keys.clear()
+            held.current.touch.clear()
+        }
+        sound.current?.play(getProgress().sound)
+        game.current.play()
+        go("playing")
+    }, [go])
+
+    // The city comes alive as soon as it has loaded. Arriving through a
+    // rooftop door (/?roof=about) starts at that door instead.
+    useEffect(() => {
+        if (status !== "ready" || game.current) return
+        const roof = new URLSearchParams(window.location.search).get("roof")
+        const door = doors.find((d) => d.href === `/${roof}`)
+        place(door?.x ?? START_X)
+        if (door) {
+            window.history.replaceState(null, "", "/")
+            start()
+        }
+    }, [status, place, start])
+
+    const pause = useCallback(() => {
+        if (phaseNow.current !== "playing") return
+        game.current?.pause()
+        sound.current?.pause()
+        setProgress({ x: game.current?.checkpoint ?? null })
+        go("paused")
+    }, [go])
+
+    // Stop drawing while the game is off screen, and pause a run in progress
+    useEffect(() => {
+        if (!stage.current) return
+        const io = new IntersectionObserver(
+            ([entry]) => {
+                document.documentElement.toggleAttribute("data-stage", entry.intersectionRatio > 0.4)
+                if (entry.intersectionRatio < 0.4) {
+                    pause()
+                    if (phaseNow.current === "ready") game.current?.pause()
+                } else if (phaseNow.current === "ready") game.current?.play()
+            },
+            { threshold: [0, 0.4, 0.6] }
+        )
+        io.observe(stage.current)
+        return () => {
+            io.disconnect()
+            document.documentElement.removeAttribute("data-stage")
+        }
+    }, [pause])
+
+    useEffect(() => {
+        const inView = () => (stage.current?.getBoundingClientRect().bottom ?? 0) > window.innerHeight * 0.5
+        const down = (e: KeyboardEvent) => {
+            if (e.metaKey || e.ctrlKey || e.altKey || !inView() || !game.current) return
+            const on = e.target as HTMLElement
+            if (on.closest?.("input, textarea, select, [contenteditable], [role=dialog]")) return
+            const now = phaseNow.current
+            if (e.code === "Escape" && !e.repeat) return now === "playing" ? pause() : now === "paused" ? start() : undefined
+            if (now === "finale") return
+            const control = KEYS[e.code]
+            // Space still presses whatever button or link has focus
+            if (control && !(e.code === "Space" && on.closest?.("a, button"))) {
+                e.preventDefault()
+                if (now !== "playing" && !e.repeat) start()
+                sound.current?.wake()
+                held.current.keys.add(control)
+                sync()
+            } else if (now === "playing" && !e.repeat) {
+                if (e.code === "KeyE") game.current.interact()
+                else if (e.code === "KeyP") pause()
+            }
+        }
+        const up = (e: KeyboardEvent) => {
+            const control = KEYS[e.code]
+            if (!control) return
+            held.current.keys.delete(control)
+            sync()
+        }
+        const onHide = () => document.hidden && pause()
+        window.addEventListener("keydown", down)
+        window.addEventListener("keyup", up)
+        window.addEventListener("blur", pause)
+        document.addEventListener("visibilitychange", onHide)
+        return () => {
+            window.removeEventListener("keydown", down)
+            window.removeEventListener("keyup", up)
+            window.removeEventListener("blur", pause)
+            document.removeEventListener("visibilitychange", onHide)
+        }
+    }, [pause, start, sync])
+
+    // Gamepad: stick or d-pad to run, A to jump, X or the right trigger for light,
+    // B or Y to use what he's standing at, Start to pause
+    useEffect(() => {
+        if (!navigator.getGamepads) return
+        let raf = 0
+        const poll = () => {
+            raf = requestAnimationFrame(poll)
+            const pad = navigator.getGamepads().find((p) => p?.connected)
+            if (!pad) return
+            const on = pad.buttons.map((b) => b.pressed)
+            const before = padBefore.current
+            padBefore.current = on
+            const pressed = (i: number) => on[i] && !before[i]
+            if (phaseNow.current === "playing") {
+                const x = pad.axes[0] ?? 0
+                const set = (c: Control, v: boolean) => (v ? held.current.pad.add(c) : held.current.pad.delete(c))
+                set("left", x < -0.35 || on[14])
+                set("right", x > 0.35 || on[15])
+                set("jump", on[0])
+                set("fire", on[2] || on[7])
+                sync()
+                if (pressed(1) || pressed(3)) game.current?.interact()
+                if (pressed(9)) pause()
+            } else if (pressed(0) || pressed(9)) start()
+        }
+        raf = requestAnimationFrame(poll)
+        return () => cancelAnimationFrame(raf)
+    }, [start, pause, sync])
+
+    // Through a door: fade out, then on to the page
+    useEffect(() => {
+        if (!leaving) return
+        router.prefetch(leaving)
+        const t = setTimeout(() => router.push(leaving), calm ? 0 : 450)
+        return () => clearTimeout(t)
+    }, [leaving, router, calm])
+
+    const newGame = () => {
+        setProgress({ lit: [], skills: [], cleared: [], takes: 1, x: null })
+        place(START_X)
+        game.current?.pause()
+        start()
+    }
+    const toggleSound = () => {
+        const next = !getProgress().sound
+        setProgress({ sound: next })
+        sound.current?.play(next)
+    }
+    const toggleBugs = () => {
+        const next = !getProgress().bugs
+        setProgress({ bugs: next })
+        game.current?.setBugs(next)
+        setGuarding(near?.kind === "cinema" ? game.current?.guarding(near.index) ?? 0 : 0)
+        setHits(MAX_HITS)
+    }
+    const openPanel = (which: "story" | "skills") => {
+        pause()
+        setPanel(which)
+    }
+
+    const touch = (control: Control) => {
+        const set = (on: boolean) => (e: PointerEvent) => {
+            e.preventDefault()
+            if (on) {
+                start()
+                held.current.touch.add(control)
+            } else held.current.touch.delete(control)
+            sync()
+        }
+        return {
+            onPointerDown: set(true), onPointerUp: set(false), onPointerCancel: set(false), onPointerLeave: set(false),
+            onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+        }
+    }
+
+    const reel = near?.kind === "cinema" ? cinemas[near.index].reel : null
+    const nearLit = !!reel && progress.lit.includes(reel.slug)
+    const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : "Switch on the projector"
+    const pad = "pointer-events-auto flex h-16 w-16 touch-none items-center justify-center border border-reel-bone/40 bg-reel-ink/60 text-reel-bone active:border-reel-sodium active:text-reel-sodium"
+    const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
+
+    return (
+        <section
+            ref={stage}
+            data-level
+            aria-label="The Projectionist, a playable introduction to Steev Thomas"
+            className="game-screen reel-night relative -mt-14 h-[100svh] min-h-[20rem] overflow-hidden bg-reel-ink text-reel-bone"
+            onPointerDown={() => sound.current?.wake()}
+        >
+            <Image src="/cinema/game/blackout.webp" alt="" fill priority sizes="100vw" className="object-cover object-[30%_40%]" />
+            <canvas
+                ref={canvasRef}
+                aria-hidden
+                onPointerDown={(e) => {
+                    if (e.pointerType !== "mouse" || e.button !== 0) return
+                    if (phaseNow.current !== "playing") return start()
+                    held.current.touch.add("fire")
+                    sync()
+                }}
+                onPointerUp={() => {
+                    held.current.touch.delete("fire")
+                    sync()
+                }}
+                onPointerLeave={() => {
+                    held.current.touch.delete("fire")
+                    sync()
+                }}
+                className={cn("absolute inset-0 h-full w-full transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}
+            />
+
+            {/* His name, in the sky */}
+            <div ref={title} className="pointer-events-none absolute left-4 top-[4.5rem] will-change-transform sm:left-[5vw] sm:top-[max(4rem,10svh)]">
+                <h1 className={cn("font-display text-[clamp(4.25rem,min(15vw,25svh),15rem)] short:!text-[21svh] font-medium leading-[0.8] tracking-[-0.04em] transition-opacity duration-700", phase !== "ready" && "opacity-20")}>
+                    Steev <span className="block pl-[0.55em] italic">Thomas</span>
+                </h1>
+            </div>
+
+            {/* Opening shot */}
+            {phase === "ready" && (
+                <div className="absolute inset-x-4 bottom-28 flex flex-col gap-4 sm:inset-x-[5vw] sm:bottom-8 sm:pr-48 lg:flex-row lg:items-end lg:justify-between lg:gap-12 [@media(pointer:fine)]:bottom-8 short:!bottom-3 short:!px-40">
+                    <p className="max-w-lg font-serif text-base leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
+                        Full stack developer in Manchester.{" "}
+                        <span className="hidden sm:inline">Four years shipping production web apps. The city&apos;s lost its power, and four</span>
+                        <span className="sm:hidden">Four</span> cinemas up here show what I&apos;ve built.
+                    </p>
+                    <div className="flex flex-col gap-3 lg:items-end">
+                        <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 font-serif text-base [@media(pointer:fine)]:flex short:!hidden">
+                            <span className="flex items-center gap-1.5"><Key>←</Key><Key>→</Key> run</span>
+                            <span className="flex items-center gap-1.5"><Key>Space</Key> jump</span>
+                            <span className="flex items-center gap-1.5"><Key>F</Key> light beam</span>
+                            <span className="flex items-center gap-1.5"><Key>E</Key> use</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 lg:justify-end">
+                            {status === "error" && <button type="button" onClick={load} className={cn(button, primary)}>The film jammed. Try again</button>}
+                            <button type="button" onClick={() => show("work")} className={cn(button, "max-sm:px-4", status !== "error" && primary)}>Skip to the work</button>
+                            {savedFurtherOn && status === "ready" && (
+                                <button type="button" onClick={() => { place(getProgress().x ?? START_X); start() }} className={button}>Carry on from last time</button>
+                            )}
+                            <button type="button" onClick={toggleBugs} aria-pressed={!progress.bugs} title="Play with or without the bugs" className={cn(button, "max-sm:px-4")}>
+                                {progress.bugs ? "Just explore" : "Bring the bugs back"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* HUD */}
+            {phase === "playing" && (
+                <div className="pointer-events-none absolute inset-x-0 top-14 flex items-start justify-between gap-3 px-4 pt-2 sm:px-8">
+                    <div className={cn(mono, "flex flex-wrap items-center gap-x-5 gap-y-1 [text-shadow:0_0_8px_rgb(var(--reel-ink))]")}>
+                        <span className="flex min-h-11 items-center text-reel-sodium">Take {String(progress.takes).padStart(2, "0")}</span>
+                        {progress.bugs && (
+                            <span className="flex items-center gap-1" role="img" aria-label={`${hits} of ${MAX_HITS} lights left`}>
+                                {Array.from({ length: MAX_HITS }, (_, i) => (
+                                    <Sun key={i} className={cn("h-4 w-4", i < hits ? "fill-reel-sodium text-reel-sodium" : "text-reel-bone/40")} />
+                                ))}
+                            </span>
+                        )}
+                        <span className="flex items-center gap-1.5" role="img" aria-label={`${progress.lit.length} of ${cinemas.length} screens lit`}>
+                            {cinemas.map((c) => (
+                                <span
+                                    key={c.reel.slug}
+                                    className={cn("h-3 w-5 border", progress.lit.includes(c.reel.slug) ? "border-reel-sodium bg-reel-sodium shadow-[0_0_14px_rgb(var(--reel-sodium)/0.8)]" : "border-reel-bone/60")}
+                                />
+                            ))}
+                        </span>
+                        <button type="button" onClick={() => openPanel("skills")} className="pointer-events-auto min-h-11 uppercase underline decoration-reel-bone/40 underline-offset-4 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium">
+                            Skills {progress.skills.length}/{skills.length}
+                        </button>
+                    </div>
+                    <div className="pointer-events-auto flex items-center">
+                        <button type="button" onClick={() => show("work")} className={cn(mono, "min-h-11 whitespace-nowrap px-2 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium")}>
+                            Skip<span className="hidden sm:inline"> to the work</span>
+                        </button>
+                        <button type="button" onClick={toggleSound} className={chip} aria-label={progress.sound ? "Turn sound off" : "Turn sound on"}>
+                            {progress.sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+                        </button>
+                        <button type="button" onClick={pause} className={chip} aria-label="Pause"><Pause className="h-5 w-5" /></button>
+                    </div>
+                </div>
+            )}
+
+            {/* What he's standing at */}
+            {phase === "playing" && near && !leaving && (
+                <div
+                    className="absolute inset-x-4 bottom-28 mx-auto max-w-2xl short:!bottom-5 short:!max-w-[22rem] [@media(pointer:fine)]:bottom-6"
+                    aria-live="polite"
+                >
+                    {reel && nearLit ? (
+                        <div className="flex flex-col gap-3 border border-reel-bone/20 bg-reel-ink/85 p-4 duration-500 animate-in fade-in slide-in-from-bottom-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:p-5 short:!items-center short:!p-3">
+                            <div>
+                                <p className="font-display text-2xl leading-none sm:text-3xl">{reel.title}</p>
+                                <p className="mt-2 font-serif text-sm leading-snug text-reel-bone/80 sm:text-base short:hidden">{reel.logline}</p>
+                            </div>
+                            <button type="button" onClick={() => openPanel("story")} className={cn(button, "shrink-0 border-reel-sodium text-reel-sodium")}>Read the story</button>
+                        </div>
+                    ) : guarding > 0 ? (
+                        <p className={cn(mono, "mx-auto w-fit border border-[#8fe3f5]/50 bg-reel-ink/85 px-5 py-4 text-center text-[#c9f4ff]")}>
+                            {guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear {guarding === 1 ? "it" : "them"} to switch on
+                        </p>
+                    ) : (
+                        <button
+                            type="button"
+                            // Keep keyboard focus on the game so Space still jumps
+                            onPointerDown={(e) => {
+                                e.preventDefault()
+                                game.current?.interact()
+                            }}
+                            onClick={(e) => e.detail === 0 && game.current?.interact()}
+                            className={cn(mono, "mx-auto flex min-h-12 items-center gap-3 border border-reel-sodium bg-reel-ink/85 px-5 text-reel-bone hover:text-reel-sodium")}
+                        >
+                            <span className="hidden [@media(pointer:fine)]:inline"><Key>E</Key></span>
+                            {prompt}
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {/* Clapperboard flash after a retake */}
+            {phase === "playing" && slate > 0 && (
+                <p key={slate} aria-hidden className="game-slate pointer-events-none absolute inset-x-0 top-[26%] text-center font-display text-6xl italic sm:text-8xl">
+                    Cut! <span className="text-reel-sodium">Take {progress.takes}</span>
+                </p>
+            )}
+
+            {/* Touch controls */}
+            {(phase === "playing" || phase === "ready") && status === "ready" && (
+                <div className="pointer-events-none absolute inset-x-4 bottom-6 hidden justify-between [@media(pointer:coarse)]:flex">
+                    <div className="flex gap-3">
+                        <button type="button" aria-label="Run left" className={pad} {...touch("left")}><ArrowLeft /></button>
+                        <button type="button" aria-label="Run right" className={pad} {...touch("right")}><ArrowRight /></button>
+                    </div>
+                    <div className="flex gap-3">
+                        {progress.bugs && <button type="button" aria-label="Fire the light beam" className={cn(pad, "text-reel-sodium")} {...touch("fire")}><Sun /></button>}
+                        <button type="button" aria-label="Jump" className={cn(pad, "border-reel-sodium/70")} {...touch("jump")}><ArrowUp /></button>
+                    </div>
+                </div>
+            )}
+
+            {leaving && <div className="absolute inset-0 bg-reel-ink duration-500 animate-in fade-in" />}
+
+            {phase === "paused" && !panel && !leaving && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-reel-ink/80 px-4 pt-14">
+                    <h2 className="font-display text-6xl italic sm:text-8xl short:!text-4xl">Intermission</h2>
+                    <div className="flex max-w-xl flex-wrap justify-center gap-3">
+                        <button type="button" onClick={start} className={cn(button, primary)}>Resume</button>
+                        <button type="button" onClick={toggleBugs} className={button}>Bugs: {progress.bugs ? "on" : "off"}</button>
+                        <button type="button" onClick={toggleSound} className={button}>Sound: {progress.sound ? "on" : "off"}</button>
+                        <button type="button" onClick={newGame} className={button}>Start again</button>
+                        <button type="button" onClick={() => show("work")} className={button}>Skip to the work</button>
+                    </div>
+                </div>
+            )}
+
+            {phase === "finale" && (
+                <div
+                    className="absolute inset-0 flex flex-col items-center justify-end bg-cover bg-center px-6 pb-[9vh] text-center duration-1000 animate-in fade-in"
+                    style={{ backgroundImage: "linear-gradient(to top, rgb(var(--reel-ink)) 8%, rgb(var(--reel-ink) / 0.7) 45%, transparent 75%), url(/cinema/hero-plate.webp)" }}
+                >
+                    <h2 className="font-display text-[clamp(3rem,9vw,8rem)] italic leading-[0.9]">The city&apos;s back on.</h2>
+                    <p className="mt-6 max-w-lg font-serif text-lg text-reel-bone/85 sm:text-xl short:hidden">
+                        Four screens lit in {progress.takes === 1 ? "a single take" : `${progress.takes} takes`}, with {progress.skills.length} of {skills.length} skill reels found.
+                        If you have a screen that needs lighting, I&apos;d like to hear about it.
+                    </p>
+                    <div className="mt-8 flex flex-wrap justify-center gap-3">
+                        <button type="button" onClick={() => show("contact")} className={cn(button, primary)}>Get in touch</button>
+                        <Link href="/projects" className={button}>All projects</Link>
+                        <button type="button" onClick={start} className={button}>Keep exploring</button>
+                    </div>
+                </div>
+            )}
+
+            {/* A lit screen's full story, and the skills found so far */}
+            <Dialog.Root
+                open={!!panel}
+                onOpenChange={(open) => {
+                    if (open) return
+                    setPanel(null)
+                    start()
+                }}
+            >
+                <Dialog.Portal>
+                    <Dialog.Overlay className="fixed inset-0 z-[90] bg-black/70" />
+                    <Dialog.Content
+                        aria-describedby={undefined}
+                        className="reel-night fixed left-1/2 top-1/2 z-[95] max-h-[88dvh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto border border-reel-bone/20 bg-reel-ink p-6 text-reel-bone outline-none sm:p-10"
+                    >
+                        {panel === "story" && reel ? (
+                            <>
+                                <Dialog.Title className="pr-10 font-display text-5xl leading-none sm:text-6xl">{reel.title}</Dialog.Title>
+                                <p className="mt-3 font-serif text-lg italic text-reel-bone/75">{reel.logline}</p>
+                                <ol className="mt-8 space-y-7">
+                                    {reel.acts.map((act) => (
+                                        <li key={act.label}>
+                                            <h3 className="font-display text-2xl leading-tight sm:text-3xl">{act.heading}</h3>
+                                            <p className="mt-2 font-serif text-lg leading-relaxed text-reel-bone/80">{act.body}</p>
+                                        </li>
+                                    ))}
+                                </ol>
+                                <p className="mt-8 font-mono text-xs leading-relaxed text-reel-bone/70">{reel.stack.join(", ")}</p>
+                                <div className="mt-8 flex flex-wrap gap-3">
+                                    <Link href={`/projects/${reel.slug}`} className={cn(button, primary)}>Open the project</Link>
+                                    <Dialog.Close className={button}>Back to the roof</Dialog.Close>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <Dialog.Title className="pr-10 font-display text-5xl leading-none sm:text-6xl">Skills</Dialog.Title>
+                                <p className="mt-3 font-serif text-lg text-reel-bone/75">
+                                    {progress.skills.length === skills.length ? "Every reel found." : `${progress.skills.length} of ${skills.length} reels found. The lit ones are yours.`}
+                                </p>
+                                <ul className="mt-6 grid gap-x-10 sm:grid-cols-2">
+                                    {skills.map((k) => (
+                                        <li key={k.name} className={cn("flex items-center gap-3 border-t border-reel-bone/15 py-3 font-display text-2xl", progress.skills.includes(k.name) ? "text-reel-sodium" : "text-reel-bone/70")}>
+                                            {k.name}
+                                            <span className="sr-only">{progress.skills.includes(k.name) ? "(found)" : "(not found yet)"}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <Dialog.Close className={cn(button, "mt-8")}>Back to the roof</Dialog.Close>
+                            </>
+                        )}
+                        <Dialog.Close aria-label="Close" className={cn(chip, "absolute right-3 top-3")}><X className="h-5 w-5" /></Dialog.Close>
+                    </Dialog.Content>
+                </Dialog.Portal>
+            </Dialog.Root>
+        </section>
+    )
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type PointerEvent } from "react"
 import { motion, useInView, useMotionTemplate, useReducedMotion, useSpring } from "framer-motion"
-import { openGame, useProgress } from "@/lib/game/progress"
+import { useProgress } from "@/lib/game/progress"
 import { cinemas } from "@/lib/game/level"
 
 /**
@@ -72,7 +72,7 @@ export function BlackoutScene({ as: Heading = "h2" }: { as?: "h1" | "h2" }) {
                 <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
                     <button
                         type="button"
-                        onClick={() => openGame()}
+                        onClick={() => window.location.assign("/")}
                         className="min-h-12 bg-reel-sodium px-8 font-mono text-xs uppercase tracking-[0.25em] text-reel-ink outline-none hover:bg-reel-bone focus-visible:ring-2 focus-visible:ring-reel-bone focus-visible:ring-offset-4 focus-visible:ring-offset-reel-ink"
                     >
                         {lit.length > 0 && !restored ? "Continue" : "Play the scene"}

@@ -267,6 +267,18 @@ html[data-theme-cut]::view-transition-old(root) {
 }
 
 /* ── Game layer ─────────────────────────────────────────────────── */
+/* Trophies pop up below the score while the game is on screen */
+html[data-stage] .trophy-toast {
+  top: 7rem;
+}
+
+/* On touch screens the game's own controls sit where the AI button would */
+@media (pointer: coarse) {
+  html[data-stage] .chat-launcher {
+    display: none;
+  }
+}
+
 /* Holding a control on an iPhone must not select text or open a callout.
    Safari only knows the prefixed property, and nothing here adds prefixes. */
 .game-screen,

@@ -1,9 +1,9 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { doorFor } from "@/lib/game/level"
-import { openGame } from "@/lib/game/progress"
 
 /** At the foot of each page that has a rooftop door in the game: the way back up to it. */
 export function RooftopReturn() {
@@ -22,15 +22,14 @@ export function RooftopReturn() {
                 <div className="sm:pb-14">
                     <h2 className="font-display text-[clamp(2.25rem,5vw,4.5rem)] italic leading-none">There&apos;s a way up.</h2>
                     <p className="mt-3 max-w-md font-serif text-lg text-reel-bone/80">
-                        This page has a door on the rooftops in The Projectionist. Step through and carry on from there.
+                        This page has a door on the rooftops of the home page. Step through and carry on from there.
                     </p>
-                    <button
-                        type="button"
-                        onClick={() => openGame(door.x)}
-                        className="mt-6 min-h-12 border border-reel-sodium px-6 font-mono text-xs uppercase tracking-[0.2em] text-reel-sodium outline-none hover:bg-reel-sodium hover:text-reel-ink focus-visible:bg-reel-sodium focus-visible:text-reel-ink"
+                    <Link
+                        href={`/?roof=${door.href.slice(1)}`}
+                        className="mt-6 inline-flex min-h-12 items-center border border-reel-sodium px-6 font-mono text-xs uppercase tracking-[0.2em] text-reel-sodium outline-none hover:bg-reel-sodium hover:text-reel-ink focus-visible:bg-reel-sodium focus-visible:text-reel-ink"
                     >
                         Climb to the rooftop
-                    </button>
+                    </Link>
                 </div>
                 <Image src="/cinema/game/door.webp" alt="" width={620} height={555} sizes="16rem" className="h-auto w-52 self-center sm:w-64 sm:self-end" />
             </div>
