@@ -1,137 +1,219 @@
 "use client"
 
-import { useRef } from "react"
-import { motion, useInView, useReducedMotion } from "framer-motion"
-import { locations, type Location } from "@/lib/travel-data"
-import { MAP_DOTS, MAP_FRAME } from "@/lib/travel-map-dots"
+import Image from "next/image"
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useReducedMotion } from "framer-motion"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Lock } from "lucide-react"
+import { setProgress, getProgress, unlock, useProgress } from "@/lib/game/progress"
+import { cn } from "@/lib/utils"
+import { BASE, bend, routes, stages, towards, way } from "@/lib/world-map"
 
-const W = MAP_FRAME.east - MAP_FRAME.west
-const H = MAP_FRAME.north - MAP_FRAME.south
-
-const toXY = ([lon, lat]: [number, number]) => [lon - MAP_FRAME.west, MAP_FRAME.north - lat] as const
-
-const home = locations.find((l) => l.tag === "Home")
-const base = locations.find((l) => l.tag === "Based here")
-
-/** A gentle arc between two locations, bowed away from the equator like a flight path */
-function arc(a: Location, b: Location) {
-    const [x1, y1] = toXY(a.pins[0].coords)
-    const [x2, y2] = toXY(b.pins[0].coords)
-    const mx = (x1 + x2) / 2
-    const my = (y1 + y2) / 2
-    const d = Math.hypot(x2 - x1, y2 - y1)
-    let nx = (y2 - y1) / d
-    let ny = -(x2 - x1) / d
-    if (ny > 0) [nx, ny] = [-nx, -ny]
-    return `M${x1},${y1} Q${mx + nx * d * 0.22},${my + ny * d * 0.22} ${x2},${y2}`
-}
-
-const routes = [
-    ...(home && base ? [{ id: "home", d: arc(home, base), status: "home" as const }] : []),
-    ...(base
-        ? locations
-              .filter((l) => l !== base && l !== home)
-              .map((l) => ({ id: l.name, d: arc(base, l), status: l.status }))
-        : []),
-]
-
-// One entry per pin; home and base are the key pins, labelled on every screen size
-const pins = locations.flatMap((l, i) =>
-    l.pins.map((p) => ({ l, i, ...p, side: p.side ?? "right", key: l === home || l === base }))
-)
-
-const dotFill = (k: number) =>
-    k < 0 ? "rgb(var(--reel-bone) / 0.16)" : locations[k].status === "visited" ? "rgb(var(--reel-sodium) / 0.75)" : "rgb(var(--reel-bone) / 0.45)"
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+const open = stages.filter((s) => s.open)
+const label = "font-pixel text-xs uppercase"
 
 /**
- * Location scout map: land as a dot matrix, countries lit by status, and
- * routes that draw in from home to base and out to each location.
+ * The travel page's world map, as a game's level select. Steev flies between
+ * the stages: the places he's been are open and stamp his passport, the ones
+ * still to come are locked. On phones the map is larger than its window and
+ * follows him about.
  */
 export function TravelMap() {
-    const reduce = useReducedMotion()
-    // One trigger for the whole map, so pins near the frame edge play in sequence too
-    const ref = useRef<HTMLElement>(null)
-    const shown = useInView(ref, { once: true, margin: "0px 0px -20% 0px" })
+    const calm = useReducedMotion()
+    const frame = useRef<HTMLDivElement>(null)
+    const world = useRef<HTMLDivElement>(null)
+    const plane = useRef<HTMLDivElement>(null)
+    const buttons = useRef<(HTMLButtonElement | null)[]>([])
+    const raf = useRef(0)
+    const here = useRef(BASE)
+    const [current, setCurrent] = useState(BASE)
+    const [flying, setFlying] = useState(false)
+    const { stamps } = useProgress()
+    const stage = stages[current]
+
+    /** Slide the map so a point on it is in the middle of the window */
+    const look = useCallback((x: number, y: number) => {
+        const f = frame.current
+        const w = world.current
+        if (!f || !w) return
+        const slide = (at: number, size: number, room: number) => Math.min(0, Math.max(room - size, room / 2 - at * size))
+        w.style.transform = `translate3d(${slide(x, w.offsetWidth, f.clientWidth)}px, ${slide(y, w.offsetHeight, f.clientHeight)}px, 0)`
+    }, [])
+
+    useEffect(() => {
+        const centre = () => look(stages[here.current].x, stages[here.current].y)
+        centre()
+        const resized = new ResizeObserver(centre)
+        if (frame.current) resized.observe(frame.current)
+        return () => {
+            resized.disconnect()
+            cancelAnimationFrame(raf.current)
+        }
+    }, [look])
+
+    const stamp = (...at: number[]) => {
+        const had = getProgress().stamps
+        const fresh = at.map((i) => stages[i]).filter((s) => s.open && !had.includes(s.loc.name)).map((s) => s.loc.name)
+        if (!fresh.length) return
+        const all = [...had, ...fresh]
+        setProgress({ stamps: all })
+        if (open.every((s) => all.includes(s.loc.name))) unlock("frequent-flyer")
+    }
+
+    const land = (i: number, focus: boolean) => {
+        here.current = i
+        setCurrent(i)
+        setFlying(false)
+        look(stages[i].x, stages[i].y)
+        if (focus) buttons.current[i]?.focus({ preventScroll: true })
+    }
+
+    const go = (to: number, focus = false) => {
+        if (flying) return
+        // Setting off stamps the place he's leaving, too
+        stamp(here.current)
+        if (to === here.current) return
+        const legs = way(here.current, to)
+        if (calm) {
+            stamp(...legs)
+            return land(to, focus)
+        }
+        setFlying(true)
+        let from = here.current
+        let leg = 0
+        let began = 0
+        const tick = (now: number) => {
+            began ||= now
+            const next = legs[leg]
+            const { x1, y1, x2, y2, d, cx, cy } = bend(stages[from], stages[next])
+            const t = Math.min(1, (now - began) / (450 + d * 1.5))
+            const e = t * t * (3 - 2 * t)
+            const u = 1 - e
+            const x = u * u * x1 + 2 * u * e * cx + e * e * x2
+            const y = u * u * y1 + 2 * u * e * cy + e * e * y2
+            const dx = u * (cx - x1) + e * (x2 - cx)
+            const dy = u * (cy - y1) + e * (y2 - cy)
+            if (plane.current) {
+                const back = dx < 0
+                const tilt = (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI
+                const lift = Math.sin(e * Math.PI)
+                plane.current.style.left = `${x / 16}%`
+                plane.current.style.top = `${y / 9}%`
+                plane.current.style.transform = `translate(-50%, -50%) translateY(${-14 * lift}px) scale(${(back ? -1 : 1) * (0.75 + lift * 0.35)}, ${0.75 + lift * 0.35}) rotate(${Math.max(-50, Math.min(60, tilt + 12))}deg)`
+            }
+            look(x / 1600, y / 900)
+            if (t === 1) {
+                stamp(next)
+                from = next
+                began = now
+                if (++leg === legs.length) return land(to, focus)
+            }
+            raf.current = requestAnimationFrame(tick)
+        }
+        raf.current = requestAnimationFrame(tick)
+    }
+
+    const onKey = (e: KeyboardEvent) => {
+        const arrow = ARROWS[e.key]
+        if (!arrow || e.metaKey || e.ctrlKey || e.altKey) return
+        e.preventDefault()
+        const next = towards(here.current, ...arrow)
+        if (next !== null) go(next, true)
+    }
+
+    const stamped = open.filter((s) => stamps.includes(s.loc.name)).length
 
     return (
-        <figure ref={ref} className="relative w-full overflow-hidden border border-reel-bone/15 bg-reel-bone/[0.03]">
-            <div className="relative" style={{ aspectRatio: `${W} / ${H}` }}>
-                <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" aria-hidden>
-                    {MAP_DOTS.map(([x, y, k], i) => (
-                        <circle key={i} cx={x} cy={y} r={0.36} fill={dotFill(k)} />
-                    ))}
-                    {routes.map((r, i) => (
-                        <motion.path
-                            key={r.id}
-                            d={r.d}
-                            fill="none"
-                            stroke={r.status === "next" ? "rgb(var(--reel-bone) / 0.5)" : "rgb(var(--reel-sodium))"}
-                            strokeWidth={r.status === "home" ? 0.3 : 0.2}
-                            strokeDasharray={r.status === "next" ? "0.6 0.8" : undefined}
-                            strokeLinecap="round"
-                            initial={reduce ? false : r.status === "next" ? { opacity: 0 } : { pathLength: 0 }}
-                            animate={shown ? (r.status === "next" ? { opacity: 1 } : { pathLength: 1 }) : undefined}
-                            transition={{ duration: r.status === "home" ? 1.8 : 1.1, delay: r.status === "home" ? 0.2 : 1.6 + i * 0.15, ease: [0.65, 0, 0.35, 1] }}
-                        />
-                    ))}
-                </svg>
-
-                {/* Pins are HTML so labels stay a readable size at any width */}
-                {pins.map(({ l, i, label, coords, side, key }) => {
-                    const [x, y] = toXY(coords)
-                    const visited = l.status === "visited"
-                    return (
-                        <motion.div
-                            key={label}
-                            initial={reduce ? false : { opacity: 0, scale: 0.6 }}
-                            animate={shown ? { opacity: 1, scale: 1 } : undefined}
-                            transition={{ delay: key ? 0.2 : 1.6 + i * 0.12, duration: 0.5 }}
-                            className="absolute"
-                            style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }}
-                            title={`${l.tag} · ${label}, ${l.name}`}
-                        >
-                            <span
-                                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                                    visited ? "h-2 w-2 bg-reel-sodium sm:h-2.5 sm:w-2.5" : "h-2 w-2 border border-reel-bone/70 bg-reel-ink sm:h-2.5 sm:w-2.5"
-                                }`}
-                            />
-                            {key && (
-                                <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-reel-sodium/60 motion-reduce:hidden" />
-                            )}
-                            <span
-                                className={`absolute top-0 -translate-y-1/2 whitespace-nowrap bg-reel-ink/85 px-1 py-0.5 font-pixel text-[10px] uppercase leading-tight tracking-[0.02em] sm:text-[11px] ${
-                                    side === "right" ? "left-2.5 sm:left-3.5" : "right-2.5 text-right sm:right-3.5"
-                                } ${key ? "" : "hidden sm:block"} ${visited ? "text-reel-bone" : "text-reel-bone/75"}`}
-                            >
-                                {label}
-                                {key && <span className="block text-reel-sodium">{l.tag}</span>}
-                            </span>
-                        </motion.div>
-                    )
-                })}
-            </div>
-
-            {/* Frame chrome */}
-            <figcaption className="pointer-events-none absolute inset-x-3 top-3 flex justify-between font-pixel [&>span]:bg-reel-ink/85 [&>span]:px-1 [&>span]:py-0.5 text-[10px] uppercase tracking-[0.02em] text-reel-bone/75 sm:inset-x-4 sm:top-4 sm:text-[11px]">
-                <span>
-                    <span className="text-reel-sodium">Fig. 01</span> — Location scout
-                </span>
-                {base && (
-                    <span className="hidden sm:inline">
-                        Base {base.pins[0].coords[1].toFixed(2)}° N, {Math.abs(base.pins[0].coords[0]).toFixed(2)}° W
+        <section aria-label="World map" className="pixel reel-night relative m-[3px] bg-reel-ink text-reel-bone lg:max-w-[max(56rem,calc((100svh-10.5rem)*16/9))]" onKeyDown={onKey}>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b-[3px] border-[rgb(var(--reel-line))] px-4 py-3">
+                <h2 className="font-display text-2xl leading-none">World map</h2>
+                <p className={cn(label, "flex items-center gap-3")}>
+                    <span className="flex gap-1.5" aria-hidden>
+                        {open.map((s, i) => <span key={s.n} className={cn("h-3 w-3 border-2", i < stamped ? "border-reel-sodium bg-reel-sodium" : "border-reel-bone/60")} />)}
                     </span>
-                )}
-            </figcaption>
-            <div className="pointer-events-none absolute bottom-3 left-3 flex gap-4 bg-reel-ink/85 px-1 py-0.5 font-pixel text-[10px] uppercase tracking-[0.02em] text-reel-bone/75 sm:bottom-4 sm:left-4 sm:text-[11px]">
-                <span className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-reel-sodium" />
-                    Shot
-                </span>
-                <span className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full border border-reel-bone/70" />
-                    Storyboarded
-                </span>
+                    Stamps {stamped}/{open.length}
+                </p>
             </div>
-        </figure>
+
+            <div ref={frame} className="relative aspect-[4/5] overflow-hidden bg-[#153a50] sm:aspect-[4/3] md:aspect-video">
+                <div ref={world} className="absolute left-0 top-0 aspect-video h-full will-change-transform md:w-full">
+                    <Image src="/cinema/travel/overworld.webp" alt="" fill sizes="(min-width: 768px) 90vw, 230vw" className="select-none object-cover" draggable={false} />
+
+                    <svg viewBox="0 0 1600 900" className="absolute inset-0 h-full w-full" aria-hidden>
+                        {routes.map(([a, b]) => {
+                            const { x1, y1, x2, y2, cx, cy } = bend(stages[a], stages[b])
+                            const clear = stages[a].open && stages[b].open
+                            const d = `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`
+                            return (
+                                <g key={`${a}-${b}`} fill="none" strokeDasharray="7 11">
+                                    <path d={d} stroke="#07080c" strokeWidth={12} opacity={0.75} />
+                                    <path d={d} stroke={clear ? "#ffb070" : "#cfc7ba"} strokeWidth={6} opacity={clear ? 1 : 0.7} />
+                                </g>
+                            )
+                        })}
+                    </svg>
+
+                    <ol>
+                        {stages.map((s, i) => {
+                            const active = i === current && !flying
+                            return (
+                                <li key={s.n} className={cn("absolute", active && "z-10")} style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%` }}>
+                                    <button
+                                        ref={(el) => { buttons.current[i] = el }}
+                                        type="button"
+                                        onClick={() => go(i)}
+                                        aria-current={i === current || undefined}
+                                        aria-label={`Stage ${s.n}: ${s.loc.place}, ${s.loc.name}${s.open ? stamps.includes(s.loc.name) ? ", stamped" : "" : ", locked"}`}
+                                        className="world-stage group"
+                                        style={{ "--shift": s.shift } as React.CSSProperties}
+                                    >
+                                        <span
+                                            aria-hidden
+                                            className={cn("world-landmark", !s.open && "world-locked", active && "world-active")}
+                                            style={{ backgroundPosition: `${(s.art / 7) * 100}% 0` }}
+                                        />
+                                        <span aria-hidden className={cn("world-node", s.open ? "bg-reel-sodium text-reel-ink" : "bg-[#4b4c52] text-reel-bone")}>
+                                            {s.open ? s.n : <Lock className="h-3 w-3" strokeWidth={3} />}
+                                        </span>
+                                        <span aria-hidden className={cn("world-name", i === current ? "text-reel-sodium" : "text-reel-bone")}>{s.loc.pins[0].label}</span>
+                                    </button>
+                                    {active && <span aria-hidden className="world-steev" />}
+                                </li>
+                            )
+                        })}
+                    </ol>
+
+                    <div ref={plane} aria-hidden className={cn("world-plane", !flying && "invisible")} />
+                </div>
+
+                <p className={cn(label, "pixel absolute right-4 top-4 hidden items-center gap-2 bg-reel-ink/85 px-3 py-2 [@media(pointer:fine)]:flex")}>
+                    <ArrowLeft className="h-4 w-4" aria-hidden /><ArrowUp className="h-4 w-4" aria-hidden /><ArrowDown className="h-4 w-4" aria-hidden /><ArrowRight className="h-4 w-4" aria-hidden />
+                    or click a stage
+                </p>
+            </div>
+
+            {/* The stage he's at */}
+            <div aria-live="polite" className="world-card grid gap-x-10 gap-y-4 border-t-[3px] border-[rgb(var(--reel-line))] p-4 sm:p-6 md:max-lg:grid-cols-[1fr_auto] md:items-center lg:absolute lg:bottom-5 lg:left-5 lg:w-[25rem] lg:border-0 lg:bg-reel-ink/90 lg:p-5">
+                <div>
+                    <p className={cn(label, stage.open ? "text-reel-sodium" : "text-reel-bone/75")}>
+                        Stage {stage.n} · {stage.open ? stage.loc.tag === "Visited" ? "Cleared" : stage.loc.tag : "Locked"}
+                    </p>
+                    <p className="mt-2 font-display text-3xl leading-none sm:text-4xl lg:text-3xl">{stage.loc.name}</p>
+                    <p className="mt-2 max-w-2xl text-lg leading-snug lg:text-base text-reel-bone/85">
+                        <span className="font-semibold text-reel-bone">{stage.loc.place}.</span> {stage.loc.description}
+                    </p>
+                </div>
+                {stage.open ? (
+                    stamps.includes(stage.loc.name) && (
+                        <p key={stage.n} className="world-stamp justify-self-start font-pixel uppercase md:max-lg:justify-self-end lg:absolute lg:-top-9 lg:right-4 lg:bg-reel-ink">
+                            <span className="block font-display text-xl normal-case leading-none">{stage.loc.pins[0].label}</span>
+                            Passport stamped
+                        </p>
+                    )
+                ) : (
+                    <p className={cn(label, "flex items-center gap-2 text-reel-bone/85")}><Lock className="h-4 w-4" aria-hidden /> Not visited yet</p>
+                )}
+            </div>
+        </section>
     )
 }

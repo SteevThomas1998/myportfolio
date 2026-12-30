@@ -142,7 +142,8 @@ export const allProjects: Project[] = [
             "A day cycle that relights the whole city, linked to the site's day and night switch",
             "Rooftop doors that lead from the game to the site's pages and back",
             "An About page told as a level, from Kerala to Manchester",
-            "Thirteen trophies hidden around the site",
+            "A travel page with a world map to fly around, collecting passport stamps",
+            "Fourteen trophies hidden around the site",
             "⌘K command palette and a help panel with the controls and an AI assistant that knows my work",
             "Calmer version for visitors who prefer reduced motion",
             "Contact form with reCAPTCHA and Resend email"

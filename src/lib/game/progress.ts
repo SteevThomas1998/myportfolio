@@ -13,6 +13,7 @@ export const trophies = {
     "full-stack": { name: "Full stack", how: "Collect every skill reel" },
     "day-for-night": { name: "Day for night", how: "Change the time of day" },
     "location-scout": { name: "Location scout", how: "Visit the travel page" },
+    "frequent-flyer": { name: "Frequent flyer", how: "Collect every stamp on the travel map" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
     debugger: { name: "Debugger", how: "Clear the bugs from all four cinemas" },
     refactored: { name: "Refactored", how: "Beat Legacy Code" },
@@ -29,6 +30,8 @@ export interface Progress {
     /** Slugs of lit screens */
     lit: string[]
     skills: string[]
+    /** Countries stamped on the travel map */
+    stamps: string[]
     takes: number
     x: number | null
     /** Time of day on the rooftops, 0 to 24 */
@@ -53,7 +56,7 @@ const LAYOUT = 2
 
 // The game's first working title. Renaming it would lose everyone's saved game.
 const KEY = "projectionist"
-const EMPTY: Progress = { trophies: [], lit: [], skills: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
+const EMPTY: Progress = { trophies: [], lit: [], skills: [], stamps: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
 
 let state: Progress = EMPTY
 let loaded = false
@@ -71,6 +74,7 @@ function load() {
             trophies: list(saved.trophies).filter((id): id is TrophyId => id in trophies),
             lit: list(saved.lit),
             skills: list(saved.skills),
+            stamps: list(saved.stamps),
             takes: Number.isFinite(saved.takes) ? saved.takes : 1,
             x: saved.layout === LAYOUT && Number.isFinite(saved.x) ? saved.x : null,
             hour: Number.isFinite(saved.hour) && saved.hour >= 0 && saved.hour < 24 ? saved.hour : null,

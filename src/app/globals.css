@@ -508,3 +508,120 @@ html[data-stage] .trophy-toast {
 @media (prefers-reduced-motion: reduce) {
   .pixel-btn:active { transform: none; }
 }
+
+/* ── World map (components/travel-map.tsx) ──────────────────────── */
+.world-stage {
+  --size: clamp(58px, 7.4vw, 112px);
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  translate: -50% -50%;
+  outline: none;
+}
+.world-landmark {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  width: var(--size);
+  height: var(--size);
+  translate: calc(-50% + var(--shift) * var(--size)) 12%;
+  background: url(/cinema/travel/landmarks.webp) 0 0 / 800% 100% no-repeat;
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.55));
+  transform-origin: 50% 100%;
+  transition: transform 0.2s cubic-bezier(0.34, 1.6, 0.64, 1), filter 0.3s;
+}
+.world-stage:is(:hover, :focus-visible) .world-landmark,
+.world-active {
+  transform: scale(1.12);
+}
+.world-locked {
+  filter: grayscale(1) brightness(0.5) drop-shadow(0 6px 5px rgb(0 0 0 / 0.5));
+}
+.world-stage:is(:hover, :focus-visible) .world-locked {
+  filter: grayscale(0.7) brightness(0.75) drop-shadow(0 6px 5px rgb(0 0 0 / 0.5));
+}
+.world-node {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  box-shadow: 0 -3px 0 0 #07080c, 0 3px 0 0 #07080c, -3px 0 0 0 #07080c, 3px 0 0 0 #07080c, inset 0 -3px 0 0 rgb(0 0 0 / 0.3);
+}
+.world-stage:focus-visible .world-node {
+  outline: 3px solid rgb(var(--reel-bone));
+  outline-offset: 5px;
+}
+.world-name {
+  position: absolute;
+  top: calc(50% + 19px);
+  left: 50%;
+  /* Names move aside with their picture, so close neighbours don't touch */
+  translate: calc(-50% + var(--shift) * 85%) 0;
+  padding: 1px 6px 2px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: rgb(7 8 12 / 0.85);
+}
+/* Steev, standing where he's landed: the still pose from the walker's sprite sheet */
+.world-steev {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 66px;
+  height: 72px;
+  translate: -50% -108%;
+  background: url(/cinema/game/walker.webp) -264px -144px / 396px 216px no-repeat;
+  filter: drop-shadow(0 0 1px rgb(255 214 170)) drop-shadow(0 0 7px rgb(255 170 90 / 0.75)) drop-shadow(0 4px 3px rgb(0 0 0 / 0.6));
+  pointer-events: none;
+  animation: world-hop 0.45s cubic-bezier(0.34, 1.5, 0.64, 1) both;
+}
+@media (max-width: 767px) {
+  .world-steev {
+    scale: 0.8;
+    transform-origin: 50% 100%;
+    translate: -50% -118%;
+  }
+}
+@keyframes world-hop {
+  from { transform: translateY(-26px); opacity: 0; }
+}
+.world-plane {
+  position: absolute;
+  z-index: 20;
+  width: clamp(74px, 7.5vw, 112px);
+  aspect-ratio: 260 / 151;
+  background: url(/cinema/travel/plane.webp) center / contain no-repeat;
+  filter: drop-shadow(0 16px 7px rgb(0 0 0 / 0.45));
+  pointer-events: none;
+}
+.world-stamp {
+  padding: 10px 14px;
+  border: 3px solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+  font-size: 12px;
+  color: rgb(var(--reel-sodium));
+  rotate: -5deg;
+  animation: world-stamp 0.35s cubic-bezier(0.3, 1.4, 0.6, 1) both;
+}
+@media (min-width: 1024px) {
+  .world-card {
+    box-shadow: 0 -3px 0 0 rgb(var(--reel-line)), 0 3px 0 0 rgb(var(--reel-line)), -3px 0 0 0 rgb(var(--reel-line)), 3px 0 0 0 rgb(var(--reel-line));
+  }
+}
+@keyframes world-stamp {
+  from { transform: scale(1.8); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-steev,
+  .world-stamp { animation: none; }
+}
