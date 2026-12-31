@@ -66,7 +66,6 @@ export const allProjects: Project[] = [
         tags: ["React", "TensorFlow.js", "Pose Detection", "JavaScript", "CSS3"],
         link: "/projects/physio-de-casa",
         liveLink: "https://physio-de-casa.vercel.app/",
-        githubLink: "https://github.com/SteevThomas1998/Physio-de-casa",
         image: "/images/projects/physio-de-casa.png",
         features: [
             "Real-time webcam-based pose detection via TensorFlow.js",
@@ -84,7 +83,6 @@ export const allProjects: Project[] = [
         longDescription: "Kerelite is a brand website built for an authentic Kerala catering company. The site showcases the brand's identity around traditional dishes — tadka on banana leaf, slow-dum biryani, and karimeen polichathu — served at weddings, corporate events, and celebrations. Built with vanilla HTML, CSS, and JavaScript on a Node.js/Express backend, the site features a curated menu display, photo gallery, service overview, and contact enquiry flow. Deployed on Railway and currently in active development.",
         tags: ["HTML", "CSS", "JavaScript", "Node.js", "Express.js"],
         link: "/projects/kerelite",
-        liveLink: "https://kerelite-production.up.railway.app",
         image: "/images/projects/kerelite.png",
         images: ["/images/projects/kerelite.png"],
         inDevelopment: true,
@@ -104,7 +102,6 @@ export const allProjects: Project[] = [
         longDescription: "Rehoboth is a full church website built for Rehoboth Pentecostal Church Dublin. The public-facing site includes pages for Home, About Us, Ministries, Sermons, Events, Gallery, and Contact. Behind the scenes, a custom admin panel allows church staff to manage all site content — including sermon uploads, event listings, and gallery images — without touching code. Built with vanilla HTML/CSS/JS on a Node.js/Express backend, the site is deployed on Railway and is currently in active development.",
         tags: ["HTML", "CSS", "JavaScript", "Node.js", "Express.js"],
         link: "/projects/rehoboth-church",
-        liveLink: "https://rehoboth-church-website-production.up.railway.app",
         image: "/images/projects/rehoboth.png",
         images: ["/images/projects/rehoboth.png"],
         inDevelopment: true,
