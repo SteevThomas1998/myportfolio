@@ -15,8 +15,8 @@ export const DECKS: Record<string, { top: number; side: number }> = {
 }
 
 const LAND = 600
-/** The planks that go under at high tide */
-const LOW = 706
+/** The planks sit low enough for high tide to wash over them */
+const LOW = 700
 
 /** Lays platforms end to end: each one starts `gap` after the last */
 function lay(list: [art: string, gap: number, y: number, w: number, more?: Parameters<typeof platform>[4]][]) {
@@ -27,39 +27,40 @@ function lay(list: [art: string, gap: number, y: number, w: number, more?: Param
         return p
     })
 }
-const boat = (x: number, every: number, from = 0) => ({ safe: false, thin: true, drift: { x, y: 9, every, from } })
-const canoe = (from = 0) => ({ safe: false, thin: true, drift: { x: 26, y: 12, every: 4.2, from } })
-const planks = { safe: false, thin: true }
+// Everything here is somewhere to start again from, so a fall costs one jump
+const boat = (x: number, every: number, from = 0) => ({ thin: true, afloat: 106, drift: { x, y: 4, every, from } })
+const canoe = (from = 0) => ({ thin: true, afloat: 27, drift: { x: 20, y: 4, every: 4.2, from } })
+const planks = { thin: true }
 
 export function kerala(): World {
     const platforms = lay([
-        // Kanyakumari: a bank to start on, then planks the tide covers
+        // Kanyakumari: a bank to start on, then planks at the waterline
         ["bank", 0, LAND, 1150],
         ["jetty", 130, LOW, 230, planks],
         ["jetty", 150, LOW, 230, planks],
         ["house", 170, 610, 330],
         ["jetty", 160, LOW, 230, planks],
         ["jetty", 150, LOW, 230, planks],
-        ["bank", 150, LAND, 1250], // 6: the first terminal
+        ["bank", 150, LAND, 1250], // 6: the degree
         // Out on the water
-        ["boat", 210, 560, 560, boat(110, 7)],
-        ["canoe", 230, 660, 260, canoe()],
-        ["boat", 230, 540, 560, boat(130, 6, 2)],
+        ["boat", 210, 620, 560, boat(70, 8)],
+        ["canoe", 230, 696, 260, canoe()],
+        ["boat", 230, 620, 560, boat(80, 7, 2)],
         ["bank", 220, LAND, 1350], // 10: Kochi
         // Palms to swing across
         ["house", 950, 600, 330],
-        ["canoe", 190, 665, 260, canoe(1)],
-        ["boat", 210, 550, 560, boat(150, 5.4, 1)],
+        ["canoe", 190, 696, 260, canoe(1)],
+        ["boat", 210, 620, 560, boat(80, 7, 1)],
         ["jetty", 230, LOW, 230, planks],
         ["bank", 160, LAND, 1450], // 15: remote for Dallas
-        ["canoe", 180, 660, 260, canoe(2)],
-        ["boat", 220, 530, 560, boat(80, 5, 3)],
+        ["canoe", 180, 696, 260, canoe(2)],
+        ["boat", 220, 620, 560, boat(60, 7, 3)],
         ["house", 900, 560, 330],
         ["bank", 200, LAND, 1700], // 19: the Hydra
     ])
     const at = (i: number, along: number) => ({ x: platforms[i].x + along, y: platforms[i].y })
     const over = (i: number, along: number, up: number) => ({ x: platforms[i].x + along, y: platforms[i].y - up })
-    const goal = (id: string, i: number, along: number) => ({ id, ...at(i, along), gate: platforms[i].x + platforms[i].w - 90, done: false })
+    const goal = (id: string, i: number, along: number) => ({ id, ...at(i, along), done: false })
     const arena = platforms[19]
 
     const spots = [over(0, 760, 190), over(3, 165, 200), over(7, 280, 210), over(9, 280, 220), over(12, 130, 190), over(13, 280, 215), over(17, 280, 215)]
@@ -87,12 +88,11 @@ export function kerala(): World {
         ],
         fish: [
             { x: platforms[7].x - 105, every: 3.1, from: 0 },
-            { x: platforms[8].x - 115, every: 2.7, from: 1.1 },
             { x: platforms[9].x - 115, every: 2.9, from: 0.5 },
-            { x: platforms[13].x - 105, every: 2.6, from: 0.3 },
             { x: platforms[14].x - 115, every: 3, from: 1.6 },
             { x: platforms[17].x - 110, every: 2.4, from: 0.8 },
         ],
+        person: at(0, 900),
         exit: { x: arena.x + 1250, y: arena.y },
         zips: [],
         cats: [],
@@ -114,7 +114,7 @@ export function kerala(): World {
             { tool: "React", ...over(19, 220, 80) },
         ],
         finish: arena.x + 700,
-        water: { low: 800, high: 668, every: 9 },
+        water: { low: 752, high: 694, every: 10 },
         time: 0,
     }
 }

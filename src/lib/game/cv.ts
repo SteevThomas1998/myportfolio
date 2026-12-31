@@ -15,7 +15,7 @@ export interface Chapter {
     title: string
     where: string
     years: string
-    /** One line for the page he's handed when the terminal is fixed */
+    /** One line for the page behind its signboard */
     summary: string
 }
 
@@ -59,5 +59,5 @@ export const loosePages: Record<string, { world: WorldId; chapter: string | null
 
 export const chaptersOf = (world: WorldId) => Object.entries(chapters).filter(([, c]) => c.world === world)
 export const pagesOf = (world: WorldId) => Object.entries(loosePages).filter(([, p]) => p.world === world)
-/** Every page in a world, terminals' chapters included */
+/** Every page in a world, signboards' chapters included */
 export const pageCount = (world: WorldId) => chaptersOf(world).length + pagesOf(world).length

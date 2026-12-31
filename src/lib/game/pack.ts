@@ -54,7 +54,7 @@ export interface Kit {
     prop: (name: string, x: number, y: number, w: number) => number
     glow: (x: number, y: number, size: number, rgb: string, alpha: number) => void
     bubble: (text: string, x: number, y: number) => void
-    terminals: (seen: Seen) => void
+    signs: (seen: Seen) => void
 }
 export type Seen = (x: number, w: number, pad?: number) => boolean
 

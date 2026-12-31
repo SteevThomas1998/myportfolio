@@ -475,8 +475,14 @@ html[data-stage] .trophy-toast {
 .pixel-btn.pixel-hot {
   --line: rgb(var(--reel-sodium));
 }
-.pixel-btn:is(:hover, :focus-visible) {
+.pixel-btn:focus-visible {
   --line: rgb(var(--reel-sodium));
+}
+/* Touch screens leave the last place tapped "hovered", which looked like a choice */
+@media (hover: hover) {
+  .pixel-btn:hover {
+    --line: rgb(var(--reel-sodium));
+  }
 }
 .pixel-btn:active {
   transform: translateY(2px);

@@ -21,12 +21,12 @@ const LEDGE = 34
 /** A bar leaves this much room under it, and is too tall to jump */
 export const BAR = { gap: 62, top: 340 }
 /** On a rope: how far his feet hang below his hands, and how close he must be to catch one */
-export const HANG = 150
-const CATCH = 118
+export const HANG = 192
+const CATCH = 138
 const WIDEST = 1.15
 /** Sliding down a zip line: slowest, its own pace, and as fast as leaning in will take him */
 const ZIP = { slow: 300, pace: 560, fast: 760 }
-const ZIP_CATCH = 74
+const ZIP_CATCH = 92
 /** How hard an awning throws him, and with jump held */
 const BOUNCE = 1290
 const BOUNCE_HELD = 1500
@@ -172,15 +172,6 @@ export function step(p: Player, input: Input, world: World, dt = STEP): Move | n
     let nx = p.x + p.vx * dt
     p.y += p.vy * dt
     nx = Math.max(HALF, Math.min(world.end - HALF, nx))
-    for (const { gate, done } of world.goals) {
-        if (gate === undefined || done) continue
-        if (p.x < gate && nx > gate - HALF) nx = gate - HALF
-        else if (p.x >= gate && nx < gate + HALF) nx = gate + HALF
-        else continue
-        p.vx = 0
-        p.slide = 0
-    }
-
     for (const bar of world.bars ?? []) {
         if (heightOf(p) < BAR.gap || p.y < bar.y - BAR.top || p.y > bar.y + 40) continue
         // Someone who stops partway under can always carry on out of the side he's nearer

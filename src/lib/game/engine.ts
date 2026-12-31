@@ -3,12 +3,13 @@ import { crossing, daylight, later, START_HOUR, sweep, untilNext, type Sky } fro
 import { STAGES, type Head } from "./hydra"
 import { ROOFS } from "./istanbul"
 import { DECKS } from "./kerala"
-import { loosePages } from "./cv"
+import { chapters, loosePages } from "./cv"
 import { cinemas, DOOR_W, doors as manchesterDoors, FACADE_RATIO, PHONE_H, phone as manchesterPhone, PROJECTOR_H, SCREEN_W, TOOLS, type BuildingArt, type Tool } from "./level"
 import { along, endOf, HANG, respawn, spawn, step, STEP, swayRopes, type Input } from "./physics"
 import { loadPack, packOf, type Plates } from "./pack"
 import { PLACES } from "./places"
 import { FACE_STAGES, open } from "./twoface"
+import { makeWorld } from "./worlds"
 import { CRUMBLES, fallen, moveWorld, waterAt, type Platform, type World, type WorldId } from "./world"
 
 const HERO: Plates = { hero: ["/cinema/game/projectionist.webp"] }
@@ -55,6 +56,7 @@ const ART: Partial<Record<WorldId, { first: Plates; later: Plates }>> = {
         later: {
             ...CAST,
             boat: ["/cinema/kerala/boat.webp"],
+            swing: ["/cinema/game/swing.webp"],
             night: ["/cinema/kerala/night.webp", 1920, 1080],
             dawn: ["/cinema/kerala/dawn.webp", 1920, 1080],
             day: ["/cinema/kerala/day.webp", 1920, 1080],
@@ -71,25 +73,30 @@ const ART: Partial<Record<WorldId, { first: Plates; later: Plates }>> = {
         later: {
             ...CAST,
             faces: ["/cinema/istanbul/faces.webp"],
+            swing: ["/cinema/game/swing.webp"],
             night: ["/cinema/istanbul/night.webp", 1920, 1080],
             dawn: ["/cinema/istanbul/dawn.webp", 1920, 1080],
             day: ["/cinema/istanbul/day.webp", 1920, 1080],
         },
     },
 }
-export type Art = Partial<Record<string, HTMLImageElement>> & { world: WorldId; shots: Map<number, HTMLImageElement> }
+export type Art = Partial<Record<string, HTMLImageElement>> & { world: WorldId; shots: Map<number, HTMLImageElement>; posters: Map<number, HTMLImageElement> }
 
 /** Where each picture is in kerala/props.webp: x, y, width, height */
 const PROPS = {
-    palm: [0, 0, 520, 779], house: [528, 0, 440, 461], lamp: [976, 0, 130, 409], head: [0, 787, 400, 401], terminal: [408, 787, 300, 396],
+    palm: [0, 0, 520, 779], house: [528, 0, 440, 461], lamp: [976, 0, 130, 409], head: [0, 787, 400, 401],
     fish: [716, 787, 230, 263], jetty: [0, 1196, 420, 213], canoe: [428, 1196, 620, 133], neck: [1056, 1196, 170, 96],
 } as const
 /** And in istanbul/props.webp */
 const ROOFTOP = {
-    mast: [488, 0, 190, 402], terminal: [686, 0, 300, 396], turret: [994, 0, 300, 385], lanterns: [0, 412, 190, 297],
+    mast: [488, 0, 190, 402], turret: [994, 0, 300, 385], lanterns: [0, 412, 190, 297],
     cart: [198, 412, 240, 278], awning: [446, 412, 420, 242], tiles: [874, 412, 420, 156], cat: [0, 717, 130, 152],
 } as const
 const isProp = (v: string): v is keyof typeof PROPS => v in PROPS
+/** The writing space on each world's signboard, as shares of the picture: left, top, right, bottom */
+const SIGN: Partial<Record<WorldId, readonly [number, number, number, number]>> = {
+    kerala: [0.131, 0.22, 0.871, 0.717], istanbul: [0.098, 0.224, 0.902, 0.686], dublin: [0.156, 0.259, 0.845, 0.688],
+}
 /** The faces, side by side in istanbul/faces.webp: calm, then angry */
 const FACE = { w: 620, h: 560, wide: [449, 456] }
 
@@ -110,7 +117,7 @@ const image = (src: string) =>
  */
 export async function loadArt(small: boolean, world: WorldId): Promise<Art> {
     const pictures: Partial<Record<string, HTMLImageElement>> = {}
-    const art = Object.assign(pictures, { world, shots: new Map<number, HTMLImageElement>() }) as Art
+    const art = Object.assign(pictures, { world, shots: new Map<number, HTMLImageElement>(), posters: new Map<number, HTMLImageElement>() }) as Art
     const fetchAll = (set: Plates) =>
         Promise.all(
             Object.entries(set).map(async ([key, [path, wide, narrow]]) => {
@@ -122,7 +129,8 @@ export async function loadArt(small: boolean, world: WorldId): Promise<Art> {
     const plates = ART[world] ?? { first: { ...HERO, ...pack!.plates.first }, later: { ...CAST, ...pack!.plates.later } }
     await fetchAll(plates.first)
     const later = async () => {
-        await fetchAll(plates.later)
+        await fetchAll({ ...plates.later, person: [`/cinema/people/${world}.webp`], ...(world !== "manchester" && { sign: [`/cinema/${world}/sign.webp`] as const }) })
+        await Promise.all((makeWorld(world).posters ?? []).map(async (p, i) => { art.posters.set(i, await image(sized(p.image, 640))) }))
         if (world === "manchester") await Promise.all(cinemas.map(async (c, i) => { art.shots.set(i, await image(sized(c.reel.image, small ? 828 : 1200))) }))
     }
     // One more try covers a dropped connection
@@ -140,13 +148,15 @@ export type GameEvent =
     | { type: "phone" }
     /** The departures board: on to the next world */
     | { type: "exit" }
+    /** Someone wants a word */
+    | { type: "person" }
     | { type: "tool"; name: Tool }
-    /** A terminal to fix, or one already fixed to read again */
-    | { type: "terminal"; index: number }
+    /** A signboard to read in full, or a client site's poster */
+    | { type: "chapter" | "poster"; index: number }
     | CombatEvent
 
 export interface Spot {
-    kind: "cinema" | "terminal" | "door" | "phone" | "exit"
+    kind: "cinema" | "chapter" | "poster" | "door" | "phone" | "exit" | "person"
     index: number
 }
 
@@ -161,6 +171,8 @@ interface Options {
     calm: boolean
     /** He has beaten this world before, so its way out is open */
     done: boolean
+    /** He has already talked to the person in this world */
+    met: boolean
     /** How tough the bugs are, or null for none */
     level: Level | null
     /** Seconds already on the clock for this run */
@@ -181,6 +193,8 @@ const BUG: Record<Bug["kind"], { w: number; h: number }> = {
     crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 }, moth: { w: 165, h: 151 }, boss: { w: 470, h: 315 },
     fish: { w: 118, h: 135 }, head: { w: 236, h: 237 }, face: { w: 300, h: 300 }, chase: { w: 0, h: 0 },
 }
+/** Hanging poses in swing.webp: legs trailing, dropping, tucked, kicked out, then on a zip line. His grip is at the same spot in each. */
+const SWING = { w: 236, h: 216, gripX: 116, gripY: 10, zip: 4 }
 /** Seconds before a used tool comes back */
 const TOOL_REST = 25
 const POWER_COLOUR: Record<Power, string> = { shield: "#7cc4ff", air: "#ffc04d", beam: "#6ff0e0" }
@@ -203,7 +217,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
     // Seconds since each screen was lit; saved ones start fully on
     const kerala = world.id === "kerala"
     const istanbul = world.id === "istanbul"
-    /** Anywhere but Manchester: terminals and CV pages, with a boss at the way out */
+    /** Anywhere but Manchester: signboards and CV pages, with a boss at the way out */
     const abroad = world.id !== "manchester"
     const pack = packOf(world.id)
     const crates = world.crates ?? []
@@ -260,8 +274,10 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         if (near.kind === "door") return onEvent({ type: "door", index: near.index })
         if (near.kind === "phone") return onEvent({ type: "phone" })
         if (near.kind === "exit") return onEvent({ type: "exit" })
-        if (fight.guarding(near.index) || missing(near.index)) return
-        if (near.kind === "terminal") return onEvent({ type: "terminal", index: near.index })
+        if (near.kind === "person") return onEvent({ type: "person" })
+        if (near.kind === "poster") return onEvent({ type: "poster", index: near.index })
+        if (near.kind === "chapter") return litFor[near.index] === null ? undefined : onEvent({ type: "chapter", index: near.index })
+        if (fight.guarding(near.index)) return
         if (litFor[near.index] === null) light(near.index)
     }
 
@@ -292,10 +308,13 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         // He may be standing at the shop already, so say again what it needs
         near = null
     }
-    function dropAll() {
-        const lost = crates.filter((c) => c.state === "carried")
-        for (const c of lost) c.state = "waiting"
-        if (lost.length) pops.push({ x: player.x, y: player.y - 60, text: lost.length > 1 ? "The boxes floated back" : "The box floated back", age: 0 })
+    /** Signboards light as he reaches them. The shop's waits for its boxes. */
+    function readSigns() {
+        goals.forEach((g, i) => {
+            if (litFor[i] !== null || (g.crates ? missing(i) > 0 || Math.abs(player.x - g.x) > 260 : player.x < g.x - 170)) return
+            light(i)
+            pops.push({ x: g.x, y: g.y - 250, text: "Added to the CV", age: 0 })
+        })
     }
 
     function light(index: number) {
@@ -335,7 +354,6 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             // A retake starts from the near end of the roof
             Object.assign(player, spawn(world, player.safe.x + 120))
             fight.reset()
-            dropAll()
         }
         onEvent(e)
     }
@@ -362,13 +380,13 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             if (e === "fall") {
                 respawn(player, world)
                 fight.reset()
-                dropAll()
                 shake = calm ? 0 : 0.35
             }
             onEvent({ type: e })
         }
 
         if (crates.length) carry()
+        if (abroad) readSigns()
         for (const s of world.pickups) {
             if (got.has(s.name) || Math.abs(s.x - player.x) > 62 || Math.abs(s.y - (player.y - 80)) > 105) continue
             got.add(s.name)
@@ -385,7 +403,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             onEvent({ type: "tool", name: t.tool })
         }
         // The clock runs until the last screen is lit
-        if (running && (!allLit() || (abroad && !beaten && finale === 0))) elapsed += dt
+        if (running && (abroad ? !beaten && finale === 0 : !allLit())) elapsed += dt
         for (const p of pops) p.age += dt
         for (const p of sparks) {
             p.age += dt
@@ -396,12 +414,14 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         while (sparks.length && sparks[0].age > 0.7) sparks.shift()
         if (pops.length && pops[0].age > 1.6) pops.shift()
 
-        const goal = goals.findIndex((g) => Math.abs(player.x - g.x) < 130 && Math.abs(player.y - g.y) < 160)
+        const poster = (world.posters ?? []).findIndex((p) => Math.abs(player.x - p.x) < 110 && Math.abs(player.y - p.y) < 160)
+        const goal = goals.findIndex((g) => Math.abs(player.x - g.x) < (abroad ? 200 : 130) && Math.abs(player.y - g.y) < 160)
         const door = doors.findIndex((d) => Math.abs(player.x - d.x) < 95 && Math.abs(player.y - d.y) < 160)
         const ringing = !!phone && Math.abs(player.x - phone.x) < 90 && Math.abs(player.y - phone.y) < 160
         const leaving = canLeave() && Math.abs(player.x - world.exit.x) < 125 && Math.abs(player.y - world.exit.y) < 160
-        const kind = goal !== -1 ? (abroad ? "terminal" : "cinema") : door !== -1 ? "door" : ringing ? "phone" : leaving ? "exit" : null
-        const index = goal !== -1 ? goal : kind === "door" ? door : 0
+        const talking = Math.abs(player.x - world.person.x) < 120 && Math.abs(player.y - world.person.y) < 160
+        const kind = goal !== -1 ? (abroad ? "chapter" : "cinema") : door !== -1 ? "door" : ringing ? "phone" : leaving ? "exit" : talking ? "person" : poster !== -1 ? "poster" : null
+        const index = goal !== -1 ? goal : kind === "door" ? door : kind === "poster" ? poster : 0
         if (kind !== (near?.kind ?? null) || (near && index !== near.index)) {
             near = kind && { kind, index }
             onEvent({ type: "near", at: near })
@@ -418,7 +438,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         })
         const on = litFor.filter((t) => t !== null && t > LEADER).length
         power += (on / goals.length - power) * Math.min(1, dt * 1.4)
-        if (finale >= 0 && on === goals.length && (!abroad || beaten || (!fight.level && player.x > (world.finish ?? 0)))) {
+        if (finale >= 0 && (abroad ? beaten || (!fight.level && player.x > (world.finish ?? 0)) : on === goals.length)) {
             finale += dt
             // Time to watch the lights come up across the city
             if (finale > 5) {
@@ -688,7 +708,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             if (player.rope !== rope) glow(end.x, end.y, 60, "255,190,110", calm ? 0.4 : 0.35 + Math.sin(time * 4) * 0.15)
         }
         goals.forEach((g, i) => {
-            if (seen(g.x, 0, 500)) drawTerminal(i)
+            if (seen(g.x, 0, 500)) drawSign(i)
         })
     }
 
@@ -736,7 +756,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             if (!riding) glow(z.x1, z.y1, 80, "255,200,120", calm ? 0.4 : 0.35 + Math.sin(time * 4) * 0.15)
         }
         goals.forEach((g, i) => {
-            if (seen(g.x, 0, 500)) drawTerminal(i)
+            if (seen(g.x, 0, 500)) drawSign(i)
         })
         for (const c of world.cats) if (seen(c.x, 0, 400)) drawCat(c)
     }
@@ -853,6 +873,37 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         prop("cat", -29, -65, 58)
         ctx.restore()
         if (Math.abs(player.x - c.x) < 210 && Math.abs(player.y - c.y) < 230) bubble(c.says, c.x, c.y - 200)
+    }
+
+    let met = save.met
+    /** Whoever wants a word, turned to face him */
+    function drawPerson() {
+        const img = shaded("person", 0.35)
+        if (!img) return
+        const { x, y } = world.person
+        // The boatman's pole stands taller than he does
+        const h = kerala ? 184 : 172
+        const w = (h * img.width) / img.height
+        ctx.fillStyle = "rgba(0,0,0,0.4)"
+        ctx.beginPath()
+        ctx.ellipse(x, y + 2, 42, 6, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.save()
+        ctx.translate(x, y + 3)
+        ctx.scale(player.x > x + 20 ? -1 : 1, calm ? 1 : 1 + Math.sin(time * 1.9) * 0.006)
+        ctx.drawImage(img, -w / 2, -h, w, h)
+        ctx.restore()
+        if (met) return
+        // A speech mark over anyone he hasn't talked to yet
+        const top = y - h - 40 + (calm ? 0 : Math.sin(time * 3) * 5)
+        glow(x, top, 70, "255,190,110", 0.4)
+        ctx.fillStyle = "#07080c"
+        ctx.fillRect(x - 25, top - 21, 50, 40)
+        ctx.fillStyle = "#ffb347"
+        ctx.fillRect(x - 21, top - 17, 42, 32)
+        ctx.fillRect(x - 6, top + 15, 12, 7)
+        ctx.fillStyle = "#07080c"
+        for (const dot of [-12, 0, 12]) ctx.fillRect(x + dot - 3, top - 4, 6, 6)
     }
 
     /** The board that leads on to the next world */
@@ -981,40 +1032,121 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         }
     }
 
-    function drawTerminal(i: number) {
+    /** A signboard: a chapter of his CV, dark until he gets there */
+    function drawSign(i: number) {
         const g = goals[i]
         const t = litFor[i]
-        const w = 156
-        const h = (w * 396) / 300
+        const chapter = chapters[g.id]
+        const w = 380
+        const h = art.sign ? (w * art.sign.naturalHeight) / art.sign.naturalWidth : 330
         const top = g.y - h + 4
-        if (kerala) prop("lamp", g.x + 104, g.y - 196, 62)
-        else if (!istanbul) prop("lamp", g.x + 97, g.y - 257, 76)
-        else prop("mast", g.x + 92, g.y - 214, 101)
-        prop("terminal", g.x - w / 2, top, w)
-        const here = near?.kind === "terminal" && near.index === i
-        const lamp = kerala ? { x: g.x + 135, y: g.y - 176 } : istanbul ? { x: g.x + 171, y: g.y - 106 } : { x: g.x + 135, y: g.y - 216 }
-        const screen = { x: g.x - w * 0.02, y: top + h * 0.355 }
-        if (t === null) {
-            // Broken: the screen flickers red while bugs have it, then waits
-            const busy = fight.guarding(i) > 0
-            glow(screen.x, screen.y, here ? 110 : 84, busy ? "255,80,60" : "110,235,255", (calm || Math.sin(time * 9 + i) > -0.6 ? 0.55 : 0.15) + (here ? 0.15 : 0))
-        } else {
-            glow(screen.x, screen.y, 90, "255,190,110", 0.5)
-            glow(lamp.x, lamp.y, 150 + (calm ? 0 : Math.sin(time * 7) * 8), "255,190,90", Math.min(1, t) * 0.9)
+        const on = t === null ? 0 : Math.min(1, t * 1.6)
+        const board = shaded("sign", 0.4)
+        if (board) ctx.drawImage(board, g.x - w / 2, top, w, h)
+        const [x1, y1, x2, y2] = SIGN[world.id] ?? SIGN.dublin!
+        const panel = { x: g.x - w / 2 + w * x1, y: top + h * y1, w: w * (x2 - x1), h: h * (y2 - y1) }
+        const middle = panel.x + panel.w / 2
+        // The lamp over it comes on, and the light falls down the board
+        if (on) {
+            const light = ctx.createRadialGradient(middle, panel.y, 10, middle, panel.y, panel.w * 0.75)
+            light.addColorStop(0, `rgba(255,196,110,${0.34 * on})`)
+            light.addColorStop(1, "rgba(255,170,80,0)")
+            ctx.fillStyle = light
+            ctx.fillRect(panel.x, panel.y, panel.w, panel.h)
         }
-        if (g.gate === undefined || (t !== null && t > 0.8)) return
-        const open = t === null ? 0 : t / 0.8
-        const high = 330
-        ctx.fillStyle = "#1b1d22"
-        ctx.fillRect(g.gate - 11, g.y - high - 16, 22, 16)
-        ctx.fillRect(g.gate - 14, g.y - 10, 28, 12)
-        ctx.globalAlpha = 1 - open
-        for (const [width, colour] of [[20, "rgba(255,60,40,0.22)"], [6, "#ff6a50"], [2, "#ffe9e2"]] as const) {
-            ctx.fillStyle = colour
-            ctx.fillRect(g.gate - width / 2, g.y - high, width, high - 8)
+        glow(middle, panel.y - 26, 100 + (calm ? 0 : Math.sin(time * 6 + i) * 5), "255,190,90", 0.1 + on * 0.42)
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.globalAlpha = 0.28 + on * 0.72
+        const room = panel.w - 26
+        ctx.font = `22px ${sign}`
+        const lines: string[] = []
+        for (const word of chapter.title.split(" ")) {
+            const last = lines[lines.length - 1]
+            if (last && ctx.measureText(`${last} ${word}`).width < room) lines[lines.length - 1] = `${last} ${word}`
+            else lines.push(word)
         }
-        glow(g.gate, g.y - high / 2, 170, "255,70,50", 0.32)
+        const tall = lines.length * 25 + 48
+        let y = panel.y + (panel.h - tall) / 2 + 22
+        ctx.font = `14px ${pixel}`
+        ctx.fillStyle = "#ffb347"
+        ctx.fillText(chapter.years.toUpperCase(), middle, y, room)
+        y += 26
+        ctx.font = `22px ${sign}`
+        ctx.fillStyle = "#f6ead6"
+        for (const line of lines) {
+            ctx.fillText(line, middle, y, room)
+            y += 25
+        }
+        ctx.font = `13px ${pixel}`
+        ctx.fillStyle = "#e3cfae"
+        ctx.fillText(chapter.where.split(" · ")[0].toUpperCase(), middle, y + 2, room)
         ctx.globalAlpha = 1
+    }
+
+    /** Client sites, framed on the rooftops with a lamp over each */
+    function drawPosters(seen: (x: number, w: number, pad?: number) => boolean) {
+        world.posters?.forEach((p, i) => {
+            if (!seen(p.x, 0, 200)) return
+            const w = 232
+            const h = 158
+            const top = p.y - h - 66
+            const here = near?.kind === "poster" && near.index === i
+            ctx.fillStyle = "#1a1c22"
+            for (const leg of [-78, 70]) ctx.fillRect(p.x + leg, top + h, 8, 68)
+            ctx.fillStyle = here ? "#ff8a3d" : "#3a3230"
+            ctx.fillRect(p.x - w / 2 - 7, top - 7, w + 14, h + 14)
+            ctx.fillStyle = "#0c0d12"
+            ctx.fillRect(p.x - w / 2, top, w, h)
+            const shot = art.posters.get(i)
+            const high = h - 34
+            if (shot) {
+                const cut = Math.min(shot.naturalHeight, (shot.naturalWidth * high) / w)
+                ctx.drawImage(shot, 0, 0, shot.naturalWidth, cut, p.x - w / 2, top, w, high)
+                ctx.fillStyle = `rgba(6,9,16,${sky.shade * 0.35})`
+                ctx.fillRect(p.x - w / 2, top, w, high)
+            }
+            ctx.font = `15px ${pixel}`
+            ctx.textAlign = "center"
+            ctx.textBaseline = "middle"
+            ctx.fillStyle = "#ffd9a8"
+            ctx.fillText(p.name.toUpperCase(), p.x, top + h - 16, w - 16)
+            ctx.fillStyle = "#1a1c22"
+            ctx.fillRect(p.x - 3, top - 34, 6, 28)
+            ctx.fillRect(p.x - 26, top - 36, 52, 9)
+            glow(p.x, top - 20, here ? 170 : 130, "255,200,120", 0.22 + (1 - sky.sun) * 0.3)
+        })
+    }
+
+    // Birds by day, and fireflies over the water after dark
+    const flock = Array.from({ length: calm ? 0 : 9 }, (_, i) => ({ at: Math.random(), y: 0.12 + Math.random() * 0.24, size: 7 + Math.random() * 7, beat: Math.random() * 6, speed: 0.012 + (i % 3) * 0.004 }))
+    const flies = Array.from({ length: calm ? 0 : 26 }, () => ({ x: Math.random(), y: Math.random(), beat: Math.random() * 6 }))
+    function drawBirds(vw: number, view: number, left: number) {
+        const light = 1 - sky.dark
+        if (light < 0.05) return
+        ctx.strokeStyle = `rgba(${sky.sun > 0.5 ? "38,50,70" : "20,22,34"},${light * 0.75})`
+        ctx.lineCap = "round"
+        ctx.lineWidth = 2.4
+        for (const b of flock) {
+            const x = ((((b.at + time * b.speed) * (vw + 300) - left * 0.12) % (vw + 300)) + vw + 300) % (vw + 300) - 150
+            const y = view * b.y + Math.sin(time * 0.7 + b.beat) * 12
+            const wing = Math.sin(time * 7 + b.beat) * b.size * 0.7
+            ctx.beginPath()
+            ctx.moveTo(x - b.size * 1.5, y - wing)
+            ctx.quadraticCurveTo(x - b.size * 0.5, y - b.size * 0.3, x, y)
+            ctx.quadraticCurveTo(x + b.size * 0.5, y - b.size * 0.3, x + b.size * 1.5, y - wing)
+            ctx.stroke()
+        }
+    }
+    function drawFireflies(left: number, vw: number) {
+        if (!kerala || sky.dark < 0.4) return
+        for (const f of flies) {
+            const wide = vw + 200
+            const x = left - 100 + ((((f.x * wide - left * 0.9 + Math.sin(time * 0.5 + f.beat) * 40) % wide) + wide) % wide)
+            const y = 420 + f.y * 230 + Math.sin(time * 0.9 + f.beat * 2) * 22
+            const lit = Math.max(0, Math.sin(time * 1.6 + f.beat * 3))
+            glow(x, y, 13, "210,255,120", lit * sky.dark * 0.9)
+        }
     }
 
     /** Loose pages of his CV */
@@ -1171,6 +1303,26 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             ctx.beginPath()
             line(surface + down, high, long, speed)
             ctx.stroke()
+        }
+        // Boats press ripples into it, and their lamps shake in the water after dark
+        for (const p of world.platforms) {
+            if (p.afloat === undefined || p.x > left + vw + 80 || p.x + p.w < left - 80) continue
+            const swell = calm ? 0 : Math.sin(time * 1.8 + p.homeX) * 5
+            for (const [down, out, alpha] of [[2, 26, 0.5], [11, 6, 0.28], [21, -22, 0.16]]) {
+                ctx.strokeStyle = `rgba(${edge},${alpha})`
+                ctx.lineWidth = 2.5
+                ctx.beginPath()
+                ctx.moveTo(p.x - out - swell, surface + down)
+                ctx.quadraticCurveTo(p.x + p.w / 2, surface + down + 7, p.x + p.w + out + swell, surface + down)
+                ctx.stroke()
+            }
+            if (sky.sun > 0.6) continue
+            const lamp = ctx.createLinearGradient(0, surface + 6, 0, surface + 120)
+            lamp.addColorStop(0, `rgba(255,184,96,${0.13 * (1 - sky.sun)})`)
+            lamp.addColorStop(1, "rgba(255,184,96,0)")
+            ctx.fillStyle = lamp
+            const wide = p.w * 0.3
+            for (let i = 0; i < 6; i++) ctx.fillRect(p.x + p.w / 2 - wide / 2 + (calm ? 0 : Math.sin(time * 2.4 + i * 1.7) * 9), surface + 8 + i * 17, wide * (1 - i * 0.11), 7)
         }
     }
 
@@ -1422,11 +1574,44 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         ctx.restore()
     }
 
+    /** Hanging on: his hands stay put, his legs trail behind and then kick out with the swing */
+    function drawHanging(alpha: number) {
+        if (!art.swing || !(player.rope || player.zip)) return false
+        const { rope, zip } = player
+        const cell = art.swing.naturalWidth / 5
+        ctx.save()
+        ctx.globalAlpha = alpha
+        ctx.translate(player.x, player.y - HANG)
+        ctx.scale(player.facing, 1)
+        const pose = (i: number, a = alpha) => {
+            ctx.globalAlpha = a
+            ctx.drawImage(art.swing!, i * cell, 0, cell, art.swing!.naturalHeight, -SWING.gripX, -SWING.gripY, SWING.w, SWING.h)
+        }
+        if (zip) {
+            // Leaning back with the speed, and shaking a little on the cable
+            ctx.rotate(0.02 + (zip.speed - 300) / 2600 + (calm ? 0 : Math.sin(time * 17) * 0.012))
+            pose(SWING.zip)
+        } else if (rope) {
+            const lean = rope.angle * player.facing
+            ctx.rotate(-lean * 0.45)
+            // His legs lead a little when he's moving fast
+            const at = Math.max(0, Math.min(2.999, ((lean + rope.speed * player.facing * 0.1) / 0.8 + 1) * 1.5))
+            const i = Math.floor(at)
+            // Each pose eases into the next over the last quarter of its turn
+            const ease = Math.max(0, (at - i - 0.75) / 0.25)
+            pose(i)
+            if (ease > 0) pose(i + 1, alpha * ease)
+        }
+        ctx.restore()
+        return true
+    }
+
     function drawHero() {
         // The grace at the start of a roof is quiet; only a hit makes him flicker
         const hurtFor = fight.hits < fight.maxHits ? fight.grace : 0
         const moving = Math.abs(player.vx) > 40
         const frame = !player.grounded && !player.rope && !player.zip ? AIR : player.rope || player.zip ? 9 : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
+        if (drawHanging(hurtFor > 0 ? (calm ? 0.65 : Math.sin(time * 34) > 0 ? 0.9 : 0.35) : 1)) return
         if (!art.hero) return
         const h = HERO_H
         const w = (h * CELL.w) / CELL.h
@@ -1477,8 +1662,8 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
     const scenery = pack?.paint({
         ctx, world, player, fight, calm, art, sign, pixel, shaded, prop, glow, bubble,
         now: () => ({ time, sun: sky.sun, edge: sky.edge.map(Math.round).join(",") }),
-        terminals: (seen) => goals.forEach((g, i) => {
-            if (seen(g.x, 0, 500)) drawTerminal(i)
+        signs: (seen) => goals.forEach((g, i) => {
+            if (seen(g.x, 0, 500)) drawSign(i)
         }),
     })
 
@@ -1518,6 +1703,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             ctx.fillRect(0, 0, vw, view * 0.2)
         }
         drawSunAndMoon(vw, view)
+        drawBirds(vw, view, left)
 
         // Middle distance: one plate, mirrored tile by tile so the seams meet
         const mw = 1700
@@ -1585,6 +1771,8 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
 
         if (phone && seen(phone.x, 0, 300)) drawPhone()
 
+        drawPosters(seen)
+        if (seen(world.person.x, 0, 200)) drawPerson()
         if (abroad) drawPages(seen)
         else for (const k of world.pickups) {
             if (!art.reel || got.has(k.name) || !seen(k.x, 0, 80)) continue
@@ -1615,6 +1803,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         scenery?.front()
         drawPowers()
         if (world.water) drawWater(left, vw, topY + view)
+        drawFireflies(left, vw)
         drawShots()
 
         ctx.textAlign = "center"
@@ -1680,9 +1869,12 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         get boss() {
             return !!fight.boss || !!fight.hydra || !!fight.twoface || !!fight.chase
         },
-        /** A terminal has been fixed: open its gate and let the day move on */
-        solve(index: number) {
-            if (litFor[index] === null) light(index)
+        /** The talk is over: something for the road, more if he answered well */
+        thank(clean: boolean) {
+            met = true
+            if (!fight.level) return
+            fight.give("shield")
+            if (clean) fight.give("beam")
         },
         setLevel: fight.set,
         get elapsed() {

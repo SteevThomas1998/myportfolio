@@ -1,5 +1,5 @@
 // What a world is made of. Each one is built fresh for every run, because its
-// boats move, its gates open and its ropes swing.
+// boats move, its signs light up and its ropes swing.
 
 import type { BugKind, Tool } from "./level"
 import type { MakeChase } from "./pack"
@@ -18,6 +18,8 @@ export interface Platform {
     thin: boolean
     /** Drifts this far each way, once every so many seconds */
     drift?: { x: number; y: number; every: number; from: number }
+    /** Floats, with its deck this far above the water, so it rises and falls with the tide */
+    afloat?: number
     /** An awning: throws him back up, higher if he's holding jump */
     bounce: boolean
     /** Old tiles: seconds since he stepped on them, or null while they're whole */
@@ -28,19 +30,17 @@ export interface Platform {
     vy: number
 }
 
-/** Something to switch on: a cinema's projector, or a terminal with a bug to fix */
+/** A cinema's projector to switch on, or a signboard that lights as he reaches it */
 export interface Goal {
     id: string
     x: number
     y: number
-    /** A barrier that stays shut until this is done */
-    gate?: number
     done: boolean
-    /** Won't work until every crate has been carried to it */
+    /** Stays dark until every crate has been carried to it */
     crates?: boolean
 }
 
-/** Something to carry over the river. A fall sends it back to where it was. */
+/** Something to carry over the river */
 export interface Crate {
     name: string
     /** What it was left on, and how far along that */
@@ -72,6 +72,10 @@ export interface World {
     name: string
     /** The departures board that leads on to the next world */
     exit: { x: number; y: number }
+    /** Someone with questions about his CV (talks.ts) */
+    person: { x: number; y: number }
+    /** Framed pictures of client sites, by the project's slug */
+    posters?: { slug: string; name: string; image: string; x: number; y: number }[]
     start: number
     end: number
     platforms: Platform[]
@@ -99,7 +103,7 @@ export interface World {
     time: number
 }
 
-export const platform = (art: string, x: number, y: number, w: number, more: Partial<Pick<Platform, "safe" | "thin" | "drift" | "bounce" | "crumble">> = {}): Platform => ({
+export const platform = (art: string, x: number, y: number, w: number, more: Partial<Pick<Platform, "safe" | "thin" | "drift" | "bounce" | "crumble" | "afloat">> = {}): Platform => ({
     art, x, y, w, safe: true, thin: false, bounce: false, homeX: x, homeY: y, vx: 0, vy: 0, ...more,
 })
 
@@ -112,7 +116,7 @@ export function waterAt(world: World, time = world.time) {
 }
 
 /** Loose tiles hold for this long, then drop, and are back a while later */
-export const CRUMBLES = 0.65
+export const CRUMBLES = 1.1
 const MENDED = 3.6
 export const fallen = (p: Platform) => (p.crumble ?? 0) > CRUMBLES
 
@@ -123,10 +127,10 @@ export function moveWorld(world: World, dt: number) {
             p.crumble += dt
             if (p.crumble > MENDED) p.crumble = null
         }
-        if (!p.drift) continue
-        const turn = (world.time / p.drift.every) * Math.PI * 2 + p.drift.from
-        const x = p.homeX + Math.sin(turn) * p.drift.x
-        const y = p.homeY + Math.sin(turn * 1.3) * p.drift.y
+        if (!p.drift && p.afloat === undefined) continue
+        const turn = p.drift ? (world.time / p.drift.every) * Math.PI * 2 + p.drift.from : 0
+        const x = p.homeX + Math.sin(turn) * (p.drift?.x ?? 0)
+        const y = (p.afloat === undefined ? p.homeY : waterAt(world) - p.afloat) + Math.sin(turn * 1.3) * (p.drift?.y ?? 0)
         p.vx = (x - p.x) / dt
         p.vy = (y - p.y) / dt
         p.x = x

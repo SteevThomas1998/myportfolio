@@ -148,31 +148,33 @@ export default function ProjectDetailPage({ params }: Props) {
                     </div>
 
                     <aside className="space-y-10 lg:sticky lg:top-24 lg:self-start lg:border-l lg:border-reel-bone/10 lg:pl-10">
-                        <div>
-                            <p className={label}>Screenings</p>
-                            <div className="mt-4 flex flex-col gap-4">
-                                {project.liveLink && (
-                                    <Link
-                                        href={project.liveLink}
-                                        target="_blank"
-                                        className="inline-flex items-center justify-center gap-2 pixel-btn pixel-go px-5 py-3.5 font-pixel text-xs uppercase tracking-[0.02em]"
-                                    >
-                                        <ExternalLink className="h-4 w-4" />
-                                        Watch it live
-                                    </Link>
-                                )}
-                                {project.githubLink && (
-                                    <Link
-                                        href={project.githubLink}
-                                        target="_blank"
-                                        className="inline-flex items-center justify-center gap-2 pixel-btn px-5 py-3.5 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone hover:text-reel-sodium"
-                                    >
-                                        <Github className="h-4 w-4" />
-                                        Source code
-                                    </Link>
-                                )}
+                        {(project.liveLink || project.githubLink) && (
+                            <div>
+                                <p className={label}>Screenings</p>
+                                <div className="mt-4 flex flex-col gap-4">
+                                    {project.liveLink && (
+                                        <Link
+                                            href={project.liveLink}
+                                            target="_blank"
+                                            className="inline-flex items-center justify-center gap-2 pixel-btn pixel-go px-5 py-3.5 font-pixel text-xs uppercase tracking-[0.02em]"
+                                        >
+                                            <ExternalLink className="h-4 w-4" />
+                                            Watch it live
+                                        </Link>
+                                    )}
+                                    {project.githubLink && (
+                                        <Link
+                                            href={project.githubLink}
+                                            target="_blank"
+                                            className="inline-flex items-center justify-center gap-2 pixel-btn px-5 py-3.5 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone hover:text-reel-sodium"
+                                        >
+                                            <Github className="h-4 w-4" />
+                                            Source code
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        )}
                         <div>
                             <p className={label}>Cast & crew</p>
                             <ul className="mt-4 space-y-1">
