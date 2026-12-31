@@ -51,8 +51,8 @@ const primary = "pixel-go hover:text-reel-ink focus-visible:text-reel-ink"
 const howToPlay = () => window.dispatchEvent(new Event(HOW_TO_PLAY))
 
 /** Trophies for beating a world's boss, and for finding its every page */
-const BEATEN = { manchester: "refactored", kerala: "conflict-resolved", istanbul: "straight-answer" } as const
-const ALL_PAGES = { manchester: "full-stack", kerala: "paper-trail", istanbul: "fully-certified" } as const
+const BEATEN = { manchester: "refactored", kerala: "conflict-resolved", istanbul: "straight-answer", dublin: "zero-downtime" } as const
+const ALL_PAGES = { manchester: "full-stack", kerala: "paper-trail", istanbul: "fully-certified", dublin: "moved-in" } as const
 
 /** What each goal in a world is saved as */
 const goalIds = (world: WorldId) => (world === "manchester" ? cinemas.map((c) => c.reel.slug) : chaptersOf(world).map(([id]) => id))
@@ -85,6 +85,7 @@ export function GameHome() {
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
     const [near, setNear] = useState<Spot | null>(null)
     const [guarding, setGuarding] = useState(0)
+    const [missing, setMissing] = useState(0)
     const [hits, setHits] = useState(3)
     const [maxHits, setMaxHits] = useState(3)
     const [boss, setBoss] = useState(false)
@@ -145,6 +146,7 @@ export function GameHome() {
             case "near":
                 setNear(e.at)
                 setGuarding(e.at?.kind === "cinema" || e.at?.kind === "terminal" ? game.current?.guarding(e.at.index) ?? 0 : 0)
+                setMissing(e.at?.kind === "terminal" ? game.current?.missing(e.at.index) ?? 0 : 0)
                 break
             case "hit": s?.hit(); break
             case "down": s?.fall(); retake(); break
@@ -155,6 +157,7 @@ export function GameHome() {
             case "bounce": s?.bounce(); break
             case "turn": s?.turn(); break
             case "bounced": s?.shielded(); break
+            case "stagger": s?.slam(); break
             case "exit":
                 s?.door()
                 travelRef.current(PLACES[at].next)
@@ -681,6 +684,10 @@ export function GameHome() {
                     ) : guarding > 0 ? (
                         <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-[#c9f4ff]")}>
                             {boss && !abroad && near.index === BOSS.cinema ? "Legacy Code runs this one. Beat it to switch on" : `${guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear ${guarding === 1 ? "it" : "them"} to ${abroad ? "use the terminal" : "switch on"}`}
+                        </p>
+                    ) : missing > 0 ? (
+                        <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-reel-bone")}>
+                            {missing === 1 ? "One box of the old shop is" : `${missing} boxes of the old shop are`} still on the river. Carry {missing === 1 ? "it" : "them"} over to open up
                         </p>
                     ) : (
                         <button

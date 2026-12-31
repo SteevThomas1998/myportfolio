@@ -1,4 +1,9 @@
-// Skills and certificates. The About page lists them and the game's Istanbul pages quote them.
+// Education, skills and certificates. The About page lists them and the game's pages quote them.
+
+export const education = [
+    { years: "2024 – 2025", title: "MSc in Computing Science", detail: "Griffith College, Dublin · Second Class Honours" },
+    { years: "2016 – 2020", title: "BE in Computer Science Engineering", detail: "DMI Engineering College, Kanyakumari · CGPA 6.5" },
+]
 
 export const skills: { role: string; names: string[] }[] = [
     { role: "Languages & frameworks", names: ["JavaScript (ES6+)", "React", "Angular", "Node.js", "HTML5 / CSS3"] },

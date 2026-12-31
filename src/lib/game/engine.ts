@@ -6,12 +6,11 @@ import { DECKS } from "./kerala"
 import { loosePages } from "./cv"
 import { cinemas, DOOR_W, doors as manchesterDoors, FACADE_RATIO, PHONE_H, phone as manchesterPhone, PROJECTOR_H, SCREEN_W, TOOLS, type BuildingArt, type Tool } from "./level"
 import { along, endOf, HANG, respawn, spawn, step, STEP, swayRopes, type Input } from "./physics"
+import { loadPack, packOf, type Plates } from "./pack"
 import { PLACES } from "./places"
 import { FACE_STAGES, open } from "./twoface"
 import { CRUMBLES, fallen, moveWorld, waterAt, type Platform, type World, type WorldId } from "./world"
 
-/** Artwork and the width it is drawn from: [path, desktop, phone]. No width means the file as it is. */
-type Plates = Record<string, readonly [string, number?, number?]>
 const HERO: Plates = { hero: ["/cinema/game/projectionist.webp"] }
 /** The bugs and his extra moves turn up everywhere */
 const CAST: Plates = {
@@ -21,7 +20,7 @@ const CAST: Plates = {
     moth: ["/cinema/game/moth.webp"],
     board: ["/cinema/game/board.webp"],
 }
-const ART: Record<WorldId, { first: Plates; later: Plates }> = {
+const ART: Partial<Record<WorldId, { first: Plates; later: Plates }>> = {
     manchester: {
         first: {
             ...HERO,
@@ -90,7 +89,6 @@ const ROOFTOP = {
     mast: [488, 0, 190, 402], terminal: [686, 0, 300, 396], turret: [994, 0, 300, 385], lanterns: [0, 412, 190, 297],
     cart: [198, 412, 240, 278], awning: [446, 412, 420, 242], tiles: [874, 412, 420, 156], cat: [0, 717, 130, 152],
 } as const
-type Prop = keyof typeof PROPS | keyof typeof ROOFTOP
 const isProp = (v: string): v is keyof typeof PROPS => v in PROPS
 /** The faces, side by side in istanbul/faces.webp: calm, then angry */
 const FACE = { w: 620, h: 560, wide: [449, 456] }
@@ -119,9 +117,12 @@ export async function loadArt(small: boolean, world: WorldId): Promise<Art> {
                 pictures[key] = await image(sized(path, small ? narrow : wide))
             })
         )
-    await fetchAll(ART[world].first)
+    // A world in a pack brings its own list, and shares the cast
+    const pack = await loadPack(world)
+    const plates = ART[world] ?? { first: { ...HERO, ...pack!.plates.first }, later: { ...CAST, ...pack!.plates.later } }
+    await fetchAll(plates.first)
     const later = async () => {
-        await fetchAll(ART[world].later)
+        await fetchAll(plates.later)
         if (world === "manchester") await Promise.all(cinemas.map(async (c, i) => { art.shots.set(i, await image(sized(c.reel.image, small ? 828 : 1200))) }))
     }
     // One more try covers a dropped connection
@@ -178,7 +179,7 @@ const HERO_H = 168
 const PHONE_W = (PHONE_H * 260) / 672
 const BUG: Record<Bug["kind"], { w: number; h: number }> = {
     crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 }, moth: { w: 165, h: 151 }, boss: { w: 470, h: 315 },
-    fish: { w: 118, h: 135 }, head: { w: 236, h: 237 }, face: { w: 300, h: 300 },
+    fish: { w: 118, h: 135 }, head: { w: 236, h: 237 }, face: { w: 300, h: 300 }, chase: { w: 0, h: 0 },
 }
 /** Seconds before a used tool comes back */
 const TOOL_REST = 25
@@ -203,8 +204,10 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
     const kerala = world.id === "kerala"
     const istanbul = world.id === "istanbul"
     /** Anywhere but Manchester: terminals and CV pages, with a boss at the way out */
-    const abroad = kerala || istanbul
-    const sheet: Partial<Record<Prop, readonly [number, number, number, number]>> = istanbul ? ROOFTOP : PROPS
+    const abroad = world.id !== "manchester"
+    const pack = packOf(world.id)
+    const crates = world.crates ?? []
+    const sheet: Partial<Record<string, readonly [number, number, number, number]>> = pack?.sheet ?? (istanbul ? ROOFTOP : PROPS)
     const goals = world.goals
     for (const g of goals) g.done = save.lit.includes(g.id)
     const litFor: (number | null)[] = goals.map((g) => (g.done ? 99 : null))
@@ -257,9 +260,42 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         if (near.kind === "door") return onEvent({ type: "door", index: near.index })
         if (near.kind === "phone") return onEvent({ type: "phone" })
         if (near.kind === "exit") return onEvent({ type: "exit" })
-        if (fight.guarding(near.index)) return
+        if (fight.guarding(near.index) || missing(near.index)) return
         if (near.kind === "terminal") return onEvent({ type: "terminal", index: near.index })
         if (litFor[near.index] === null) light(near.index)
+    }
+
+    /** Crates still to be brought to this one */
+    const missing = (index: number) => (goals[index]?.crates && litFor[index] === null ? crates.filter((c) => c.state !== "delivered").length : 0)
+
+    /** Boxes are picked up by walking into them, and are safe once he's back on solid ground beside the shop */
+    function carry() {
+        const over: string[] = []
+        for (const c of crates) {
+            if (c.state === "waiting") {
+                c.x = c.on.x + c.along
+                c.y = c.on.y
+                if (Math.abs(c.x - player.x) > 60 || Math.abs(c.y - player.y) > 120) continue
+                c.state = "carried"
+                pops.push({ x: player.x, y: player.y - 80, text: `${c.name}: picked up`, age: 0 })
+                onEvent({ type: "tool", name: "AWS" })
+            } else if (c.state === "carried" && player.grounded) {
+                const shop = goals.find((g) => g.crates)!
+                if (!player.roof.safe || shop.x < player.roof.x || shop.x > player.roof.x + player.roof.w) continue
+                c.state = "delivered"
+                over.push(c.name)
+            }
+        }
+        if (!over.length) return
+        pops.push({ x: player.x, y: player.y - 80, text: over.length > 2 ? "All three boxes: over the river" : `${over.join(" and ")}: over the river`, age: 0 })
+        onEvent({ type: "tool", name: "AWS" })
+        // He may be standing at the shop already, so say again what it needs
+        near = null
+    }
+    function dropAll() {
+        const lost = crates.filter((c) => c.state === "carried")
+        for (const c of lost) c.state = "waiting"
+        if (lost.length) pops.push({ x: player.x, y: player.y - 60, text: lost.length > 1 ? "The boxes floated back" : "The box floated back", age: 0 })
     }
 
     function light(index: number) {
@@ -273,7 +309,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         if (e.type === "fixed") {
             const big = e.bug.kind === "boss"
             const y = e.bug.y - (big ? 150 : e.bug.kind === "crawler" ? 40 : 0)
-            pops.push({ x: e.bug.x, y: y + 40, text: big ? { legacy: "Legacy Code: refactored", hydra: "Plugin conflict: resolved", twoface: "One answer at last" }[world.boss.kind] : `${e.bug.name}: fixed`, age: 0 })
+            pops.push({ x: e.bug.x, y: y + 40, text: big ? { legacy: "Legacy Code: refactored", hydra: "Plugin conflict: resolved", twoface: "One answer at last", chase: "New shop live. Nobody noticed." }[world.boss.kind] : `${e.bug.name}: fixed`, age: 0 })
             if (big) shake = calm ? 0 : 0.7
             if (big && abroad) beaten = true
             for (let i = 0; i < (calm ? 6 : big ? 70 : 18); i++) {
@@ -284,7 +320,10 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         } else if (e.type === "hit" || e.type === "down") shake = calm ? 0 : 0.3
         else if (e.type === "roar") shake = calm ? 0 : 0.6
         else if (e.type === "slam") shake = calm ? 0 : 0.35
-        else if (e.type === "parry") pops.push({ x: player.x, y: player.y - 60, text: "Sent back!", age: 0 })
+        else if (e.type === "stagger") {
+            shake = calm ? 0 : 0.35
+            pops.push({ x: player.x, y: player.y - 60, text: "Knocked it back!", age: 0 })
+        } else if (e.type === "parry") pops.push({ x: player.x, y: player.y - 60, text: "Sent back!", age: 0 })
         else if (e.type === "grew") pops.push({ x: e.bug.x, y: e.bug.y + 60, text: "Not the conflict. Two more!", age: 0 })
         else if (e.type === "stage") {
             shake = calm ? 0 : 0.5
@@ -296,6 +335,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             // A retake starts from the near end of the roof
             Object.assign(player, spawn(world, player.safe.x + 120))
             fight.reset()
+            dropAll()
         }
         onEvent(e)
     }
@@ -322,11 +362,13 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
             if (e === "fall") {
                 respawn(player, world)
                 fight.reset()
+                dropAll()
                 shake = calm ? 0 : 0.35
             }
             onEvent({ type: e })
         }
 
+        if (crates.length) carry()
         for (const s of world.pickups) {
             if (got.has(s.name) || Math.abs(s.x - player.x) > 62 || Math.abs(s.y - (player.y - 80)) > 105) continue
             got.add(s.name)
@@ -389,15 +431,16 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         // On narrow views, pull back in a fight so every bug firing is in view...
         const across = (baseView() * canvas.width) / canvas.height
         const boss = fight.boss?.bug.awake ? fight.boss.bug : fight.hydra?.awake ? { x: fight.hydra.x - 170 } : fight.twoface?.awake ? { x: fight.twoface.mode === "blink" ? player.x : fight.twoface.bug.x } : null
-        const room = boss ? (abroad ? 1240 : 1120) : 900
-        const fighting = across < room && fight.bugs.some((b) => b.awake)
+        const chase = fight.chase?.awake ? fight.chase : null
+        const room = chase ? 1300 : boss ? (abroad ? 1240 : 1120) : 900
+        const fighting = across < room && (!!chase || fight.bugs.some((b) => b.awake))
         fight.sight = Math.min(800, Math.max(across, room) / 2 + 190)
         // ...and at a lit screen, to frame the whole picture
         const framed = near?.kind === "cinema" && litFor[near.index] !== null ? cinemas[near.index] : null
         const span = SCREEN_W + 330
         const wide = framed ? Math.max(1, span / across) : fighting ? room / across : 1
         cam.zoom += (wide - cam.zoom) * Math.min(1, dt * 3)
-        const lead = framed && wide > 1 ? framed.screenX + SCREEN_W + 24 - span / 2 : boss ? Math.max(player.x - 400, Math.min(player.x + 400, (player.x + boss.x) / 2)) : fighting ? player.x + player.facing * 190 : player.x + player.vx * 0.28
+        const lead = framed && wide > 1 ? framed.screenX + SCREEN_W + 24 - span / 2 : chase ? player.x - 10 : boss ? Math.max(player.x - 400, Math.min(player.x + 400, (player.x + boss.x) / 2)) : fighting ? player.x + player.facing * 190 : player.x + player.vx * 0.28
         cam.x += (lead - cam.x) * Math.min(1, dt * (framed && wide > 1 ? 3 : 5))
         // On a zip line, look down to where it goes
         if (player.grounded) ledge = player.y
@@ -603,7 +646,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         shades.set(key, { at, canvas })
         return canvas
     }
-    const prop = (name: Prop, x: number, y: number, w: number, picture: CanvasImageSource | undefined = shaded("props", 0.45)) => {
+    const prop = (name: string, x: number, y: number, w: number, picture: CanvasImageSource | undefined = shaded("props", 0.45)) => {
         const [sx, sy, sw, sh] = sheet[name]!
         if (picture) ctx.drawImage(picture, sx, sy, sw, sh, x, y, w, (w * sh) / sw)
         return (w * sh) / sw
@@ -945,10 +988,11 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         const h = (w * 396) / 300
         const top = g.y - h + 4
         if (kerala) prop("lamp", g.x + 104, g.y - 196, 62)
+        else if (!istanbul) prop("lamp", g.x + 97, g.y - 257, 76)
         else prop("mast", g.x + 92, g.y - 214, 101)
         prop("terminal", g.x - w / 2, top, w)
         const here = near?.kind === "terminal" && near.index === i
-        const lamp = kerala ? { x: g.x + 135, y: g.y - 176 } : { x: g.x + 171, y: g.y - 106 }
+        const lamp = kerala ? { x: g.x + 135, y: g.y - 176 } : istanbul ? { x: g.x + 171, y: g.y - 106 } : { x: g.x + 135, y: g.y - 216 }
         const screen = { x: g.x - w * 0.02, y: top + h * 0.355 }
         if (t === null) {
             // Broken: the screen flickers red while bugs have it, then waits
@@ -1429,6 +1473,15 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         ctx.restore()
     }
 
+    /** The part of the picture a pack draws itself */
+    const scenery = pack?.paint({
+        ctx, world, player, fight, calm, art, sign, pixel, shaded, prop, glow, bubble,
+        now: () => ({ time, sun: sky.sun, edge: sky.edge.map(Math.round).join(",") }),
+        terminals: (seen) => goals.forEach((g, i) => {
+            if (seen(g.x, 0, 500)) drawTerminal(i)
+        }),
+    })
+
     function render() {
         const W = canvas.width
         const H = canvas.height
@@ -1468,7 +1521,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
 
         // Middle distance: one plate, mirrored tile by tile so the seams meet
         const mw = 1700
-        const mh = (mw * (kerala ? 559 : istanbul ? 634 : 521)) / 2000
+        const mh = (mw * (kerala ? 559 : istanbul ? 634 : pack?.mid ?? 521)) / 2000
         const my = kerala ? view * 0.44 - topY * 0.1 : view * 0.5 - topY * 0.12
         const off = left * 0.3
         const mid = middle()
@@ -1498,7 +1551,8 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         ctx.translate(-left, -topY)
         const seen = (x: number, w: number, pad = 0) => x + w > left - pad && x < left + vw + pad
 
-        if (istanbul) drawRooftops(seen)
+        if (scenery) scenery.scene(seen)
+        else if (istanbul) drawRooftops(seen)
         else if (kerala) drawBackwaters(seen)
         else for (const b of world.platforms) {
             if (!seen(b.x, b.w)) continue
@@ -1551,14 +1605,16 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         drawTools()
         if (fight.hydra) drawHydra()
         if (fight.twoface) drawTwoFace()
+        scenery?.boss()
         for (const b of fight.bugs) {
-            if (!seen(b.x, 0, 300) || b.kind === "head" || b.kind === "face") continue
+            if (!seen(b.x, 0, 300) || b.kind === "head" || b.kind === "face" || b.kind === "chase") continue
             if (b.kind === "fish") drawFish(b)
             else drawBug(b)
         }
         drawHero()
+        scenery?.front()
         drawPowers()
-        if (kerala) drawWater(left, vw, topY + view)
+        if (world.water) drawWater(left, vw, topY + view)
         drawShots()
 
         ctx.textAlign = "center"
@@ -1613,6 +1669,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         /** The state of the bugs, for tests and the console */
         fight,
         guarding: fight.guarding,
+        missing,
         get hits() {
             return fight.hits
         },
@@ -1621,7 +1678,7 @@ export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, 
         },
         /** Whether the boss still stands */
         get boss() {
-            return !!fight.boss || !!fight.hydra || !!fight.twoface
+            return !!fight.boss || !!fight.hydra || !!fight.twoface || !!fight.chase
         },
         /** A terminal has been fixed: open its gate and let the day move on */
         solve(index: number) {

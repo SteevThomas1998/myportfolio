@@ -12,7 +12,7 @@ const WORLDS: { id?: WorldId; name: string; art: number; about: string }[] = [
     { id: "manchester", name: "Manchester", art: 0, about: "Four cinemas, four projects, and Legacy Code on the last roof." },
     { id: "kerala", name: "Kerala and Kochi", art: 1, about: "Houseboats, tides and rope swings. My degree and first jobs, guarded by the Plugin Hydra." },
     { id: "istanbul", name: "Istanbul", art: 4, about: "Zip lines, awnings and loose tiles. My certificates and toolkit, kept from you by the Two-Faced API." },
-    { name: "Dublin", art: 2, about: "The Master's, and a shop to carry across the river." },
+    { id: "dublin", name: "Dublin", art: 2, about: "My Master's, and a shop to carry over the Liffey a box at a time. Then run: The Migration is behind you." },
 ]
 
 export function WorldPicker({ at, onPick }: { at: WorldId; onPick: (world: WorldId) => void }) {

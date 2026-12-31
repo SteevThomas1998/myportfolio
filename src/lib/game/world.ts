@@ -2,8 +2,9 @@
 // boats move, its gates open and its ropes swing.
 
 import type { BugKind, Tool } from "./level"
+import type { MakeChase } from "./pack"
 
-export type WorldId = "manchester" | "kerala" | "istanbul"
+export type WorldId = "manchester" | "kerala" | "istanbul" | "dublin"
 
 export interface Platform {
     art: string
@@ -35,6 +36,19 @@ export interface Goal {
     /** A barrier that stays shut until this is done */
     gate?: number
     done: boolean
+    /** Won't work until every crate has been carried to it */
+    crates?: boolean
+}
+
+/** Something to carry over the river. A fall sends it back to where it was. */
+export interface Crate {
+    name: string
+    /** What it was left on, and how far along that */
+    on: Platform
+    along: number
+    x: number
+    y: number
+    state: "waiting" | "carried" | "delivered"
 }
 
 export interface Rope {
@@ -68,10 +82,13 @@ export interface World {
     fish: { x: number; every: number; from: number }[]
     ropes: Rope[]
     zips: Zip[]
-    /** Street cats, who know a thing or two */
+    /** Bars across the way, low enough that only a slide gets under */
+    bars?: { x: number; y: number }[]
+    crates?: Crate[]
+    /** Street cats and gulls, who know a thing or two */
     cats: { x: number; y: number; says: string }[]
     /** `goal` is the one it guards, or -1 when it guards the way out */
-    boss: { kind: "legacy" | "hydra" | "twoface"; name: string; goal: number; x: number; y: number }
+    boss: { kind: "legacy" | "hydra" | "twoface" | "chase"; name: string; goal: number; x: number; y: number; make?: MakeChase }
     /** Film reels in Manchester, CV pages elsewhere */
     pickups: { name: string; x: number; y: number }[]
     tools: { tool: Tool; x: number; y: number }[]

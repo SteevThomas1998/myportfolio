@@ -18,6 +18,8 @@ const SLIDE_REST = 0.35
 const SLIDE_FROM = 240
 /** Feet this far below a roof edge still make the ledge */
 const LEDGE = 34
+/** A bar leaves this much room under it, and is too tall to jump */
+export const BAR = { gap: 62, top: 340 }
 /** On a rope: how far his feet hang below his hands, and how close he must be to catch one */
 export const HANG = 150
 const CATCH = 118
@@ -177,6 +179,15 @@ export function step(p: Player, input: Input, world: World, dt = STEP): Move | n
         else continue
         p.vx = 0
         p.slide = 0
+    }
+
+    for (const bar of world.bars ?? []) {
+        if (heightOf(p) < BAR.gap || p.y < bar.y - BAR.top || p.y > bar.y + 40) continue
+        // Someone who stops partway under can always carry on out of the side he's nearer
+        if (p.x < bar.x && nx > p.x && nx > bar.x - HALF) nx = Math.max(p.x, bar.x - HALF)
+        else if (p.x >= bar.x && nx < p.x && nx < bar.x + HALF) nx = Math.min(p.x, bar.x + HALF)
+        else continue
+        p.vx = 0
     }
 
     const wasGrounded = p.grounded
