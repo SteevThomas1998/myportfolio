@@ -3,7 +3,7 @@ import dynamic from "next/dynamic"
 import { ExperienceTimeline } from "@/components/experience-timeline"
 import { SceneHeader, SectionTitle } from "@/components/cinema/scene-header"
 import { StoryLevel } from "@/components/cinema/story-level"
-import { laurels, skills } from "@/lib/credentials"
+import { education, laurels, skills } from "@/lib/credentials"
 
 const CVDownloadButton = dynamic(() => import("@/components/cv-download-button").then((mod) => mod.CVDownloadButton), {
     ssr: false,
@@ -14,11 +14,6 @@ export const metadata: Metadata = {
     title: "About — Steev Thomas",
     description: "From Kerala to Dublin to Manchester: the story so far of full stack developer Steev Thomas.",
 }
-
-const education = [
-    { years: "2024 – 2025", title: "MSc in Computing Science", detail: "Griffith College, Dublin · Second Class Honours" },
-    { years: "2016 – 2020", title: "BE in Computer Science Engineering", detail: "DMI Engineering College, Kanyakumari · CGPA 6.5" },
-]
 
 function Laurel() {
     return (

@@ -85,4 +85,28 @@ export const puzzles: Record<string, Puzzle> = {
             { code: "model.fit(X_train, y_train)", right: true, why: "It learns from one part and is marked on a part it has never seen." },
         ],
     },
+    msc: {
+        report: "Checking the class list for duplicate student numbers takes a blink for 100 students, and all afternoon for 100,000.",
+        language: "JavaScript",
+        code: "function hasDuplicate(ids) {\n    return ids.some((id, i) => ids.indexOf(id) !== i)\n}",
+        line: 2,
+        ask: "Which version stays quick as the list grows?",
+        options: [
+            { code: "return ids.some((id, i) => ids.lastIndexOf(id) !== i)", why: "It still walks the whole list again for every student." },
+            { code: "return new Set(ids).size !== ids.length", right: true, why: "A Set reads the list once. If it ends up smaller, something was in there twice." },
+            { code: "return ids.sort().some((id, i) => ids.indexOf(id) !== i)", why: "Sorted or not, indexOf still searches for every student." },
+        ],
+    },
+    ledivano: {
+        report: "The new shop is ready, but Google and everyone's bookmarks still point at the old addresses. They'd all land on a 404.",
+        language: "Shopify URL redirects",
+        code: "Redirect from:  /product/blue-lamp\nRedirect to:    /",
+        line: 2,
+        ask: "Where should each old address go?",
+        options: [
+            { code: "Redirect to:    /collections/all", why: "Better than a 404, but they came for a lamp, not the whole shop." },
+            { code: "Redirect to:    /product/blue-lamp", why: "That sends the old address to itself, round and round." },
+            { code: "Redirect to:    /products/blue-lamp", right: true, why: "Straight to the same product in its new home, so shoppers and rankings follow." },
+        ],
+    },
 }

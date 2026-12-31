@@ -18,6 +18,8 @@ export const trophies = {
     "paper-trail": { name: "Paper trail", how: "Find every CV page in Kerala" },
     "straight-answer": { name: "Straight answer", how: "Beat the Two-Faced API in Istanbul" },
     "fully-certified": { name: "Fully certified", how: "Find every page in Istanbul" },
+    "zero-downtime": { name: "Zero downtime", how: "Outrun The Migration in Dublin" },
+    "moved-in": { name: "Moved in", how: "Find every page in Dublin" },
     "return-to-sender": { name: "Return to sender", how: "Send a shot back by firing just before it lands" },
     "frequent-flyer": { name: "Frequent flyer", how: "Collect every stamp on the travel map" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
@@ -99,7 +101,7 @@ function load() {
         const best = (v: Partial<Record<Mode, unknown>> | undefined) =>
             Object.fromEntries(MODES.flatMap((m) => (Number.isFinite(v?.[m]) ? [[m, v![m] as number]] : []))) as RunSave["best"]
         const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null)
-        const runs = (["kerala", "istanbul"] as const).flatMap((id) => {
+        const runs = (["kerala", "istanbul", "dublin"] as const).flatMap((id) => {
             const run = saved.worlds?.[id]
             if (!run) return []
             return [[id, {

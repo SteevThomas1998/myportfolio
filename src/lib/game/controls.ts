@@ -19,6 +19,7 @@ export const STEPS = [
     "Kerala and Kochi is a second world: cross the houseboats, mind the tide, and catch a rope by jumping at it. Fix the bug on each terminal to open its gate, and collect the pages of Steev's CV. Only one of the Plugin Hydra's heads is the real conflict, and its eye flickers amber.",
     "The departures board past the phone box leads on to the next world, and there's one at the end of each. The Worlds button goes straight to any of them.",
     "Istanbul is the third: awnings throw you up, old tiles drop away, and you slide down a cable by jumping at it. Hold right on it to go faster. The Two-Faced API can only be hurt while its eyes are orange, whatever its sign says.",
+    "Dublin is the fourth: carry three boxes of the old shop over the river to its terminal. A fall sends any you're holding back. Then The Migration chases you to the GO LIVE switch. Run, slide under the bars, and turn to fire at its eye to knock it back.",
     "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
     "Fall or run out of lights and it's another take, from the same roof.",
 ]
