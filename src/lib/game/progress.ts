@@ -20,6 +20,8 @@ export const trophies = {
     "fully-certified": { name: "Fully certified", how: "Find every page in Istanbul" },
     "zero-downtime": { name: "Zero downtime", how: "Outrun The Migration in Dublin" },
     "moved-in": { name: "Moved in", how: "Find every page in Dublin" },
+    "good-company": { name: "Good company", how: "Talk to someone in every world" },
+    "full-picture": { name: "The full picture", how: "Find every piece of Steev's CV" },
     "return-to-sender": { name: "Return to sender", how: "Send a shot back by firing just before it lands" },
     "frequent-flyer": { name: "Frequent flyer", how: "Collect every stamp on the travel map" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
@@ -35,7 +37,7 @@ export const trophyIds = Object.keys(trophies) as TrophyId[]
 
 /** Where a run through one world has got to */
 export interface RunSave {
-    /** Goals done: screens lit, or terminals fixed */
+    /** Goals done: screens lit, or signboards reached */
     lit: string[]
     /** Film reels in Manchester, loose CV pages elsewhere */
     found: string[]
@@ -54,6 +56,10 @@ export interface Progress {
     /** Runs in worlds other than Manchester, whose own is spread through the fields below */
     worlds: Partial<Record<WorldId, RunSave>>
     trophies: TrophyId[]
+    /** Worlds whose person he has talked to */
+    met: WorldId[]
+    /** Every piece of the CV ever found. Starting a level again doesn't lose them. */
+    cv: string[]
     /** Slugs of lit screens */
     lit: string[]
     skills: string[]
@@ -84,7 +90,7 @@ const LAYOUT = 2
 // The game's first working title. Renaming it would lose everyone's saved game.
 const KEY = "projectionist"
 const FRESH: RunSave = { lit: [], found: [], cleared: [], takes: 1, x: null, hour: null, time: 0, runMode: "easy", best: {}, done: false }
-const EMPTY: Progress = { worlds: {}, trophies: [], lit: [], skills: [], stamps: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
+const EMPTY: Progress = { worlds: {}, trophies: [], met: [], cv: [], lit: [], skills: [], stamps: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
 
 let state: Progress = EMPTY
 let loaded = false
@@ -108,7 +114,7 @@ function load() {
                 lit: list(run.lit), found: list(run.found), cleared: list(run.cleared), takes: number(run.takes) ?? 1,
                 x: number(run.x), hour: number(run.hour), time: number(run.time) ?? 0,
                 runMode: MODES.includes(run.runMode) ? run.runMode : "easy", best: best(run.best), done: run.done === true,
-            } satisfies RunSave]]
+            } satisfies RunSave] as const]
         })
         state = {
             worlds: Object.fromEntries(runs),
@@ -116,6 +122,9 @@ function load() {
             lit: list(saved.lit),
             skills: list(saved.skills),
             stamps: list(saved.stamps),
+            met: list(saved.met).filter((w): w is WorldId => ["manchester", "kerala", "istanbul", "dublin"].includes(w)),
+            // Saves from before this list existed start it from what they have
+            cv: Array.from(new Set([...list(saved.cv), ...list(saved.lit), ...list(saved.skills), ...runs.flatMap(([, r]) => [...r.lit, ...r.found])])),
             takes: Number.isFinite(saved.takes) ? saved.takes : 1,
             x: saved.layout === LAYOUT && Number.isFinite(saved.x) ? saved.x : null,
             hour: Number.isFinite(saved.hour) && saved.hour >= 0 && saved.hour < 24 ? saved.hour : null,
@@ -169,6 +178,8 @@ export function runOf(p: Progress, world: WorldId): RunSave {
     return { lit, found, cleared, takes, x, hour, time, runMode, best, done: Object.keys(best).length > 0 }
 }
 export function saveRun(world: WorldId, patch: Partial<RunSave>) {
+    const fresh = [...(patch.lit ?? []), ...(patch.found ?? [])].filter((id) => !getProgress().cv.includes(id))
+    if (fresh.length) setProgress({ cv: [...state.cv, ...fresh] })
     if (world !== "manchester") return setProgress({ worlds: { ...state.worlds, [world]: { ...runOf(getProgress(), world), ...patch } } })
     const { lit, found, cleared, takes, x, hour, time, runMode, best } = { ...runOf(getProgress(), world), ...patch }
     setProgress({ lit, skills: found, cleared, takes, x, hour, time, runMode, best })

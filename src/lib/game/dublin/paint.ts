@@ -4,16 +4,16 @@ import { CRUMBLES, fallen, type Platform } from "../world"
 import { EYE } from "./chase"
 import { DECKS, switchAt } from "./level"
 
-type Name = "lamp" | "terminal" | "bus" | "girder" | "lever" | "crate" | "barge" | "slates" | "gull"
+type Name = "lamp" | "bus" | "girder" | "lever" | "crate" | "barge" | "slates" | "gull"
 /** Where each picture is in dublin/props.webp */
 export const SHEET: Record<Name, readonly [number, number, number, number]> = {
-    lamp: [0, 0, 130, 451], terminal: [138, 0, 300, 396], bus: [446, 0, 560, 335], girder: [0, 459, 360, 315], lever: [368, 459, 200, 265],
+    lamp: [0, 0, 130, 451], bus: [446, 0, 560, 335], girder: [0, 459, 360, 315], lever: [368, 459, 200, 265],
     crate: [576, 459, 170, 180], barge: [0, 782, 620, 170], slates: [628, 782, 420, 170], gull: [1056, 782, 150, 138],
 }
 const BEAST = { w: 650, h: (650 * 646) / 900, front: 0.93 }
 const CRATE = 62
 
-export const paint: Pack["paint"] = ({ ctx, world, player, fight, calm, art, sign, pixel, now, shaded, prop, glow, bubble, terminals }: Kit) => {
+export const paint: Pack["paint"] = ({ ctx, world, player, fight, calm, art, sign, pixel, now, shaded, prop, glow, bubble, signs }: Kit) => {
     const tall = (name: Name, w: number) => (w * SHEET[name][3]) / SHEET[name][2]
     const live = switchAt(world)
     /** When the switch was thrown, so the lever can come down */
@@ -165,7 +165,7 @@ export const paint: Pack["paint"] = ({ ctx, world, player, fight, calm, art, sig
             }
         }
         for (const b of world.bars ?? []) if (seen(b.x, 0, 200)) bar(b)
-        terminals(seen)
+        signs(seen)
         // Boxes still out on the river ride whatever they were left on
         for (const c of world.crates ?? []) {
             if (c.state !== "waiting" || !seen(c.x, 0, 300)) continue
@@ -174,7 +174,7 @@ export const paint: Pack["paint"] = ({ ctx, world, player, fight, calm, art, sig
         }
         const shop = world.goals.find((g) => g.crates)
         const here = (world.crates ?? []).filter((c) => c.state === "delivered")
-        if (shop && seen(shop.x, 0, 500)) here.forEach((c, i) => crate(c.name, shop.x - 170 + (i === 2 ? 32 : i * 66), shop.y + 2 - (i === 2 ? CRATE : 0)))
+        if (shop && seen(shop.x, 0, 500)) here.forEach((c, i) => crate(c.name, shop.x - 300 + (i === 2 ? 32 : i * 66), shop.y + 2 - (i === 2 ? CRATE : 0)))
         if (seen(live.x, 0, 300)) {
             if (thrown === null && player.x >= live.x) thrown = time
             const down = thrown === null ? 0 : Math.min(1, (time - thrown) * 3)

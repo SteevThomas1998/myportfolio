@@ -41,7 +41,7 @@ export function CvPages({ world, run, button }: { world: WorldId; run: RunSave; 
                     return (
                         <li key={id} className="border-t border-reel-bone/20 pt-5">
                             <h3 className={cn("font-display text-2xl leading-tight", !open && "text-reel-bone/70")}>{open ? c.title : words.loose ? "A missing certificate" : "A missing chapter"}</h3>
-                            <p className="mt-1 text-base text-reel-bone/75">{open ? `${c.where} · ${c.years}` : "Fix its terminal to read it."}</p>
+                            <p className="mt-1 text-base text-reel-bone/75">{open ? `${c.where} · ${c.years}` : "Reach its signboard to read it."}</p>
                             <Pages pages={pages.filter(([, p]) => p.chapter === id)} found={run.found} />
                         </li>
                     )

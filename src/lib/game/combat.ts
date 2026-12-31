@@ -33,8 +33,8 @@ interface Rules {
     burns: boolean
 }
 export const RULES: Record<Level, Rules> = {
-    easy: { hits: 5, hp: 3, bossHp: 60, headHp: 6, faceHp: 9, charge: 0.7, speed: 0.9, rest: 1, burns: true },
-    normal: { hits: 3, hp: 5, bossHp: 120, headHp: 9, faceHp: 17, charge: 0.5, speed: 1.15, rest: 0.7, burns: false },
+    easy: { hits: 6, hp: 2, bossHp: 42, headHp: 4, faceHp: 7, charge: 0.9, speed: 0.78, rest: 1.35, burns: true },
+    normal: { hits: 4, hp: 4, bossHp: 95, headHp: 7, faceHp: 13, charge: 0.58, speed: 1.05, rest: 0.85, burns: false },
     hard: { hits: 3, hp: 7, bossHp: 150, headHp: 12, faceHp: 18, charge: 0.42, speed: 1.4, rest: 0.5, burns: false },
 }
 
@@ -447,7 +447,7 @@ export function createCombat(start: Level | null, world: World, random: () => nu
 
     function fix(b: Bug, emit: (e: CombatEvent) => void) {
         if (b.kind === "head" && fight.hydra) {
-            const outcome = cut(fight.hydra, b, { random })
+            const outcome = cut(fight.hydra, b, { random }, fight.level === "easy" ? 1 : 2)
             fight.bugs = outcome === "grew" ? fight.bugs.filter((o) => o !== b) : fight.bugs.filter((o) => o.kind !== "head")
             if (outcome !== "beaten") return emit({ type: outcome, bug: b })
             fight.hydra = null

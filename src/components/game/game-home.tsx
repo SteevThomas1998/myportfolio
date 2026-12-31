@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -11,7 +12,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX
 import { Key } from "@/components/game/key"
 import { CvPages } from "@/components/game/cv-pages"
 import { ShareRun } from "@/components/game/share-run"
-import { Terminal } from "@/components/game/terminal"
+import { ChapterPage } from "@/components/game/chapter-page"
 import { WorldPicker } from "@/components/game/world-picker"
 import { MODES } from "@/lib/game/combat"
 import { clock, MODE_NAMES, type Run } from "@/lib/game/share"
@@ -24,7 +25,13 @@ import { isWorld, makeWorld } from "@/lib/game/worlds"
 import { GAME_NAME, HOW_TO_PLAY, PAUSE_GAME } from "@/lib/game/controls"
 import { getProgress, modeOf, runOf, saveRun, setProgress, unlock, useProgress } from "@/lib/game/progress"
 import { createSound, type Sound } from "@/lib/game/sound"
+import { foundOf, totalOf } from "@/lib/game/record"
 import { cn } from "@/lib/utils"
+
+// Fetched the first time they're opened
+const TalkPanel = dynamic(() => import("@/components/game/talk-panel"))
+const PosterPanel = dynamic(() => import("@/components/game/poster-panel"))
+const FullCv = dynamic(() => import("@/components/game/full-cv"))
 
 /** ready: standing on the first roof under his name, waiting for a key */
 type Phase = "ready" | "playing" | "paused" | "finale"
@@ -93,8 +100,9 @@ export function GameHome() {
     const timer = useRef<HTMLSpanElement>(null)
     const [leaving, setLeaving] = useState<string | null>(null)
     const [slate, setSlate] = useState(0)
-    const [panel, setPanel] = useState<"story" | "skills" | "share" | "worlds" | "terminal" | null>(null)
-    const [terminal, setTerminal] = useState(0)
+    const [panel, setPanel] = useState<"story" | "skills" | "share" | "worlds" | "chapter" | "poster" | "talk" | "cv" | null>(null)
+    const [reading, setReading] = useState(0)
+    const [poster, setPoster] = useState("")
     const progress = useProgress()
     const calm = !!useReducedMotion()
     const savedFurtherOn = progress.x !== null && progress.x > buildings[0].w
@@ -145,8 +153,8 @@ export function GameHome() {
             case "static": s?.static(); break
             case "near":
                 setNear(e.at)
-                setGuarding(e.at?.kind === "cinema" || e.at?.kind === "terminal" ? game.current?.guarding(e.at.index) ?? 0 : 0)
-                setMissing(e.at?.kind === "terminal" ? game.current?.missing(e.at.index) ?? 0 : 0)
+                setGuarding(e.at?.kind === "cinema" ? game.current?.guarding(e.at.index) ?? 0 : 0)
+                setMissing(e.at?.kind === "chapter" ? game.current?.missing(e.at.index) ?? 0 : 0)
                 break
             case "hit": s?.hit(); break
             case "down": s?.fall(); retake(); break
@@ -170,13 +178,28 @@ export function GameHome() {
                 s?.parry()
                 unlock("return-to-sender")
                 break
-            case "terminal":
+            case "chapter":
+            case "poster":
                 s?.skill()
                 game.current?.pause()
                 sound.current?.pause()
                 save()
-                setTerminal(e.index)
-                setPanel("terminal")
+                if (e.type === "chapter") setReading(e.index)
+                else {
+                    const { slug } = makeWorld(at).posters![e.index]
+                    const { cv } = getProgress()
+                    if (!cv.includes(slug)) setProgress({ cv: [...cv, slug] })
+                    setPoster(slug)
+                }
+                setPanel(e.type)
+                go("paused")
+                break
+            case "person":
+                s?.skill()
+                game.current?.pause()
+                sound.current?.pause()
+                save()
+                setPanel("talk")
                 go("paused")
                 break
             case "shielded": s?.shielded(); break
@@ -249,13 +272,13 @@ export function GameHome() {
     /** Put him on a roof. The name and the city stay still until he moves. */
     const place = useCallback((x: number, hour: number | null = null) => {
         if (!art.current || !canvasRef.current) return
-        const { bugs, level } = getProgress()
+        const { bugs, level, met } = getProgress()
         const { lit, found, time, done } = runOf(getProgress(), world.current)
         game.current?.destroy()
         setNear(null)
         setLeaving(null)
         game.current = createGame({
-            canvas: canvasRef.current, art: art.current, world: makeWorld(world.current), lit, skills: found, x, hour, calm, done, level: bugs ? level : null, elapsed: time ?? 0, onEvent,
+            canvas: canvasRef.current, art: art.current, world: makeWorld(world.current), lit, skills: found, x, hour, calm, done, met: met.includes(world.current), level: bugs ? level : null, elapsed: time ?? 0, onEvent,
             onFrame: (left, elapsed) => {
                 const now = clock(elapsed)
                 if (timer.current && timer.current.textContent !== now) timer.current.textContent = now
@@ -500,10 +523,19 @@ export function GameHome() {
         setProgress({ bugs: !!level, ...(level && { level }) })
         saveRun(world.current, { runMode: fresh || MODES.indexOf(mode) < MODES.indexOf(run.runMode) ? mode : run.runMode })
         game.current?.setLevel(level)
-        setGuarding(near?.kind === "cinema" || near?.kind === "terminal" ? game.current?.guarding(near.index) ?? 0 : 0)
+        setGuarding(near?.kind === "cinema" ? game.current?.guarding(near.index) ?? 0 : 0)
         count()
     }
-    const openPanel = (which: "story" | "skills" | "worlds") => {
+    /** Someone has had their questions answered */
+    const talked = (clean: boolean) => {
+        const { met } = getProgress()
+        const all = met.includes(world.current) ? met : [...met, world.current]
+        setProgress({ met: all })
+        if (all.length === 4) unlock("good-company")
+        game.current?.thank(clean)
+        sound.current?.solved()
+    }
+    const openPanel = (which: "story" | "skills" | "worlds" | "cv") => {
         pause()
         setPanel(which)
     }
@@ -525,9 +557,15 @@ export function GameHome() {
 
     const reel = near?.kind === "cinema" ? cinemas[near.index].reel : null
     const nearLit = !!reel && progress.lit.includes(reel.slug)
-    const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : near?.kind === "exit" ? `Travel to ${next.name}` : near?.kind === "terminal" ? saved.lit.includes(goalIds(worldId)[near.index]) ? "Read this page again" : "Fix the terminal" : "Switch on the projector"
+    const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : near?.kind === "exit" ? `Travel to ${next.name}` : near?.kind === "person" ? "Talk about my CV" : near?.kind === "chapter" ? "Read the page" : near?.kind === "poster" ? "See this client site" : "Switch on the projector"
     const pad = "pointer-events-auto flex pixel-btn h-[min(3.5rem,15.5vw)] w-[min(3.5rem,15.5vw)] touch-none sm:h-16 sm:w-16 items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
+
+    const cvFound = foundOf(progress)
+    const cvAll = totalOf()
+    useEffect(() => {
+        if (cvFound === cvAll) unlock("full-picture")
+    }, [cvFound, cvAll])
 
     const goals = goalIds(worldId)
     const allPages = pageCount(worldId)
@@ -599,7 +637,7 @@ export function GameHome() {
             {/* Opening shot */}
             {phase === "ready" && !abroad && (
                 <div className="absolute inset-x-4 bottom-28 flex flex-col gap-4 sm:inset-x-[5vw] sm:bottom-8 sm:pr-48 xl:flex-row xl:items-end xl:justify-between xl:gap-12 [@media(pointer:fine)]:bottom-8 short:!bottom-3 short:!px-40">
-                    <p className="max-w-lg font-sans text-base lg:max-xl:max-w-3xl leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
+                    <p className="max-w-lg font-sans text-base lg:max-xl:max-w-3xl xl:max-w-md leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
                         Full stack developer in Manchester.{" "}
                         <span className="hidden sm:inline">Four years shipping production web apps. The city&apos;s lost its power, and four</span>
                         <span className="sm:hidden">Four</span> cinemas up here show what I&apos;ve built.{" "}
@@ -613,14 +651,15 @@ export function GameHome() {
                             <span className="flex items-center gap-2.5"><Key>F</Key> light beam</span>
                             <span className="flex items-center gap-2.5"><Key>E</Key> use</span>
                         </div>
-                        <div className="flex flex-wrap gap-4 xl:justify-end">
+                        <div className="flex flex-wrap gap-x-3 gap-y-4 xl:justify-end">
                             {status === "error" && <button type="button" onClick={load} className={cn(button, primary)}>The film jammed. Try again</button>}
-                            <button type="button" onClick={() => show("work")} className={cn(button, "max-sm:px-4", status !== "error" && primary)}>Skip to the work</button>
+                            <Link href="/hire" className={cn(button, "px-4", status !== "error" && primary)}>Hiring? Start here</Link>
+                            {status === "ready" && <button type="button" onClick={() => setPanel("worlds")} className={cn(button, "px-4")}>Worlds</button>}
+                            <button type="button" onClick={() => show("work")} className={cn(button, "px-4", savedFurtherOn && "max-sm:hidden")}>Skip to the work</button>
                             {savedFurtherOn && status === "ready" && (
                                 <button type="button" onClick={() => { place(getProgress().x ?? START_X, getProgress().hour); start() }} className={button}>Carry on from last time</button>
                             )}
-                            {status === "ready" && <button type="button" onClick={() => setPanel("worlds")} className={cn(button, "max-sm:px-4")}>Worlds</button>}
-                            <button type="button" onClick={nextMode} aria-label={`Bugs: ${modeLabel}. Change`} className={cn(button, "max-sm:px-4")}>
+                            <button type="button" onClick={nextMode} aria-label={`Bugs: ${modeLabel}. Change`} className={cn(button, "px-4", savedFurtherOn && "max-sm:hidden")}>
                                 Bugs: {modeLabel}
                             </button>
                         </div>
@@ -644,7 +683,7 @@ export function GameHome() {
                                 ))}
                             </span>
                         )}
-                        <span className="flex items-center gap-1.5" role="img" aria-label={`${saved.lit.length} of ${goals.length} ${abroad ? "terminals fixed" : "screens lit"}`}>
+                        <span className="flex items-center gap-1.5" role="img" aria-label={`${saved.lit.length} of ${goals.length} ${abroad ? "chapters found" : "screens lit"}`}>
                             {goals.map((id) => (
                                 <span
                                     key={id}
@@ -683,7 +722,7 @@ export function GameHome() {
                         </div>
                     ) : guarding > 0 ? (
                         <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-[#c9f4ff]")}>
-                            {boss && !abroad && near.index === BOSS.cinema ? "Legacy Code runs this one. Beat it to switch on" : `${guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear ${guarding === 1 ? "it" : "them"} to ${abroad ? "use the terminal" : "switch on"}`}
+                            {boss && !abroad && near.index === BOSS.cinema ? "Legacy Code runs this one. Beat it to switch on" : `${guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear ${guarding === 1 ? "it" : "them"} to switch on`}
                         </p>
                     ) : missing > 0 ? (
                         <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-reel-bone")}>
@@ -739,6 +778,7 @@ export function GameHome() {
                         <button type="button" onClick={nextMode} aria-label={`Bugs: ${modeLabel}. Change`} className={button}>Bugs: {modeLabel}</button>
                         <button type="button" onClick={toggleSound} className={button}>Music: {progress.sound ? "on" : "off"}</button>
                         <button type="button" onClick={() => setPanel("worlds")} className={button}>Worlds</button>
+                        <button type="button" onClick={() => setPanel("cv")} className={button}>My CV: {cvFound}/{cvAll}</button>
                         <button type="button" onClick={howToPlay} className={button}>How to play</button>
                         <button type="button" onClick={newGame} className={button}>Start again</button>
                         <button type="button" onClick={() => show("work")} className={button}>Skip to the work</button>
@@ -776,7 +816,8 @@ export function GameHome() {
                         <button type="button" onClick={() => travel(here.next)} className={cn(button, primary)}>Next stop: {next.name}</button>
                         <button type="button" onClick={() => show("contact")} className={button}>Get in touch</button>
                         {run && <button type="button" onClick={() => setPanel("share")} className={button}>Share my run</button>}
-                        {abroad ? <button type="button" onClick={() => setPanel("skills")} className={button}>Read the pages</button> : <Link href="/projects" className={button}>All projects</Link>}
+                        <button type="button" onClick={() => setPanel("cv")} className={button}>My CV: {cvFound}/{cvAll}</button>
+                        {abroad ? null : <Link href="/projects" className={button}>All projects</Link>}
                         <button type="button" onClick={() => setPanel("worlds")} className={button}>Worlds</button>
                         <button type="button" onClick={newGame} className={button}>Play again</button>
                         <button type="button" onClick={start} className={button}>Keep exploring</button>
@@ -800,14 +841,19 @@ export function GameHome() {
                         aria-describedby={undefined}
                         className="reel-night fixed left-1/2 top-1/2 z-[95] max-h-[88dvh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 pixel overflow-y-auto bg-reel-ink p-6 text-reel-bone outline-none sm:p-10"
                     >
-                        {panel === "worlds" ? (
-                            <WorldPicker at={worldId} onPick={travel} />
-                        ) : panel === "terminal" ? (
-                            <Terminal
-                                key={terminal} back={here.pages.back} id={goals[terminal]} solved={saved.lit.includes(goals[terminal])} found={saved.found} button={button} primary={primary}
-                                onSolve={() => game.current?.solve(terminal)}
-                                onWrong={() => sound.current?.wrong()}
+                        {panel === "talk" ? (
+                            <TalkPanel
+                                world={worldId} button={button} primary={primary} armed={progress.bugs} onDone={talked} onCv={() => setPanel("cv")}
+                                onRight={() => sound.current?.skill()} onWrong={() => sound.current?.wrong()}
                             />
+                        ) : panel === "cv" ? (
+                            <FullCv at={worldId} button={button} primary={primary} onTravel={travel} />
+                        ) : panel === "worlds" ? (
+                            <WorldPicker at={worldId} onPick={travel} />
+                        ) : panel === "chapter" ? (
+                            <ChapterPage id={goals[reading]} back={here.pages.back} found={saved.found} button={button} />
+                        ) : panel === "poster" ? (
+                            <PosterPanel slug={poster} button={button} primary={primary} />
                         ) : panel === "skills" && abroad ? (
                             <CvPages world={worldId} run={saved} button={button} />
                         ) : panel === "share" && run ? (

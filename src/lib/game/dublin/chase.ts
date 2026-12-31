@@ -17,7 +17,7 @@ export function createChase(bug: Bug, from: number, to: number): Chase {
     /** Put it back behind him on the next step */
     let placing = false
     let recoil = 0
-    const speedOf = (h: ChaseHooks) => 268 + 132 * h.speed
+    const speedOf = (h: ChaseHooks) => 200 + 180 * h.speed
 
     const chase: Chase = {
         bug, x: from - 1400, awake: false, done: false, stunned: 0, aim: null, along: 0,
@@ -77,7 +77,7 @@ export function createChase(bug: Bug, from: number, to: number): Chase {
                 hooks.emit({ type: "static" })
                 chase.aim = queue[0] ?? null
                 if (chase.aim) telling = 0.75
-                else rest = 0.7 + 1.7 * hooks.rest
+                else rest = 1.1 + 1.7 * hooks.rest
                 return
             }
             rest -= dt

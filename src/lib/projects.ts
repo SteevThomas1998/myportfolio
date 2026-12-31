@@ -22,7 +22,6 @@ export const allProjects: Project[] = [
         longDescription: "MacroMade is a fully custom Shopify Online Store 2.0 theme built for a performance-focused meal-prep brand. Rather than adapting a generic storefront, the entire experience is designed around the meal subscription journey: customers discover macro-tracked meals, filter by training goals and dietary needs, build a weekly meal box, and choose between weekly subscription and one-time purchase options.\n\nThe centrepiece is a custom box builder on the product page — customers select a box size, pick meals, and track their progress through a sticky summary bar showing meal count, macros, pricing, and savings. Weekly subscription mode stores selections in a client-side BoxSession using localStorage, then adds the weekly box product with ReCharge selling plan data at checkout. One-time purchase mode uses the Shopify AJAX Cart API directly.\n\nThe theme also includes a filterable menu page (goal, diet, protein, calories, chef's picks), a custom cart drawer with macro totals and checkout gating, GA4 ecommerce event tracking, and a fully configurable theme editor schema for brand, pricing, analytics, and social settings.",
         tags: ["Shopify", "Liquid", "JavaScript", "CSS3", "AJAX Cart API", "GA4", "ReCharge"],
         link: "/projects/macromade-shopify-theme",
-        liveLink: "https://macromade-3.myshopify.com",
         githubLink: "https://github.com/SteevThomas1998",
         image: "/images/projects/macromade-home.png",
         images: [
@@ -143,11 +142,12 @@ export const allProjects: Project[] = [
             "Rooftop doors that lead from the game to the site's pages and back",
             "An About page told as a level, from Kerala to Manchester",
             "A travel page with a world map to fly around, collecting passport stamps",
-            "A second world in Kerala: moving houseboats, tides, rope swings, and terminals with a bug to fix",
-            "My CV as pages to find, with the Plugin Hydra guarding the way out",
+            "A second world in Kerala: moving houseboats, tides and rope swings",
+            "My CV on signboards and loose pages to find, with the Plugin Hydra guarding the way out",
             "A third world over Istanbul's rooftops: zip lines, bouncing awnings, crumbling tiles, and a boss that says one thing and does another",
             "A fourth world on Dublin's quays: ride the buses and barges, carry a shop over the river, and outrun a chase boss",
-            "Twenty-one trophies hidden around the site",
+            "Someone to talk to in every world, who asks about my CV, and one CV that fills in across all four",
+            "Twenty-three trophies hidden around the site",
             "⌘K command palette and a help panel with the controls and an AI assistant that knows my work",
             "Calmer version for visitors who prefer reduced motion",
             "Contact form with reCAPTCHA and Resend email"

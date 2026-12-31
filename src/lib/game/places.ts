@@ -37,20 +37,20 @@ export const PLACES: Record<WorldId, Place> = {
         leaving: "Casting off", failed: "The boat turned back", sky: "/cinema/kerala/dusk.webp", ending: "/cinema/kerala/dawn.webp", roof: "/cinema/kerala/bank.webp",
         did: "I beat the Plugin Hydra in Kerala", finale: "Conflict resolved.",
         story: "That was my degree, my first job and two years working for a team in Dallas.",
-        pages: { title: "Steev's CV", all: "Every page from Kerala and Kochi.", hint: "Terminals hold the chapters, and the rest are loose on the water.", back: "Back to the water", loose: "" },
+        pages: { title: "Steev's CV", all: "Every page from Kerala and Kochi.", hint: "Signboards hold the chapters, and the rest are loose on the water.", back: "Back to the water", loose: "" },
     },
     istanbul: {
         name: "Istanbul", title: ["Istanbul", ""], next: "dublin", short: "Istanbul",
         leaving: "Taking off", failed: "The flight turned back", sky: "/cinema/istanbul/dusk.webp", ending: "/cinema/istanbul/dawn.webp", roof: "/cinema/istanbul/block.webp",
         did: "I beat the Two-Faced API in Istanbul", finale: "A straight answer.",
         story: "Those were my certificates, and the tools I use. The jobs I've used them on are in Kerala, and the projects are in Manchester.",
-        pages: { title: "Certificates and skills", all: "Every page from Istanbul.", hint: "Terminals hold the certificates, and the rest are out over the roofs.", back: "Back to the roofs", loose: "My toolkit" },
+        pages: { title: "Certificates and skills", all: "Every page from Istanbul.", hint: "Signboards hold the certificates, and the rest are out over the roofs.", back: "Back to the roofs", loose: "My toolkit" },
     },
     dublin: {
         name: "Dublin", title: ["Dublin", ""], next: "manchester", short: "Dublin",
         leaving: "Sailing in", failed: "The ferry turned back", sky: "/cinema/dublin/dusk.webp", ending: "/cinema/dublin/dawn.webp", roof: "/cinema/dublin/block.webp",
         did: "I outran The Migration in Dublin", finale: "Zero downtime.",
         story: "That was my Master's, and a shop I moved from WordPress to Shopify in under six weeks. Next came Manchester, where the projects are.",
-        pages: { title: "The Dublin years", all: "Every page from Dublin.", hint: "Terminals hold the chapters, and the rest are out along the quays.", back: "Back to the quays", loose: "" },
+        pages: { title: "The Dublin years", all: "Every page from Dublin.", hint: "Signboards hold the chapters, and the rest are out along the quays.", back: "Back to the quays", loose: "" },
     },
 }

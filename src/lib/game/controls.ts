@@ -11,17 +11,18 @@ export const GOAL =
     "You're Steev Thomas, and Manchester has lost its power. Cross the rooftops and switch the four cinemas back on. Each one shows a project."
 
 export const STEPS = [
-    "Bugs guard each cinema, and they shoot first. Jump the low shots, duck the high ones, or slide under both. Three hits with your light beam fix a bug on Easy, more on the harder settings.",
+    "Bugs guard each cinema, and they shoot first. Jump the low shots, duck the high ones, or slide under both. Two hits with your light beam fix a bug on Easy, more on the harder settings.",
     "The last roof belongs to Legacy Code. It glows low or high just before each shot. Dodge the lot and it wears itself out, and that's when your beam hurts it most.",
     "Pick up tools on the way: TypeScript stops the next hit, AWS gives you a double jump, and React fires three beams at once. Moths come out at night.",
     "Fire just before a shot reaches you and it flies back, four times as strong. Holding fire won't do it.",
     "Once the bugs are gone, use the projector to light the screen and read the project's story. Every screen you light moves the day on: night, sunrise, midday, dusk.",
-    "Kerala and Kochi is a second world: cross the houseboats, mind the tide, and catch a rope by jumping at it. Fix the bug on each terminal to open its gate, and collect the pages of Steev's CV. Only one of the Plugin Hydra's heads is the real conflict, and its eye flickers amber.",
+    "Kerala and Kochi is a second world: cross the houseboats, mind the tide, and catch a rope by jumping at it. Signboards tell Steev's story as you reach them, and there are loose pages to collect: gather the pages of Steev's CV. Only one of the Plugin Hydra's heads is the real conflict, and its eye flickers amber.",
     "The departures board past the phone box leads on to the next world, and there's one at the end of each. The Worlds button goes straight to any of them.",
     "Istanbul is the third: awnings throw you up, old tiles drop away, and you slide down a cable by jumping at it. Hold right on it to go faster. The Two-Faced API can only be hurt while its eyes are orange, whatever its sign says.",
-    "Dublin is the fourth: carry three boxes of the old shop over the river to its terminal. A fall sends any you're holding back. Then The Migration chases you to the GO LIVE switch. Run, slide under the bars, and turn to fire at its eye to knock it back.",
-    "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
-    "Fall or run out of lights and it's another take, from the same roof.",
+    "Dublin is the fourth: carry three boxes of the old shop over the river to the new one. Then The Migration chases you to the GO LIVE switch. Run, slide under the bars, and turn to fire at its eye to knock it back.",
+    "Someone in each world has questions about Steev's CV. Pick the line that answers each one, and they'll give you something for the road. Everything you find goes into one CV: open it with My CV on the pause screen.",
+    "Collect the film reels for Steev's skills. Posters show client sites. Doors lead to the other pages, and the phone box to his contact form.",
+    "Fall or run out of lights and it's another take, from the last thing you stood on.",
 ]
 
 export type Device = "Keyboard" | "Touch" | "Gamepad"

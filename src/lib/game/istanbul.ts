@@ -3,7 +3,7 @@ import { platform, type Platform, type World, type Zip } from "./world"
 
 // Istanbul: a bonus world over the old city's roofs. Striped awnings throw him
 // up to them, loose tiles drop away under him, and zip lines run back down.
-// His certificates are on the terminals, and his toolkit is scattered about.
+// His certificates are on the signboards, and his toolkit is scattered about.
 
 /** Where he stands on each picture, as shares of it: how far down, and how far in from each side */
 export const ROOFS: Record<string, { top: number; side: number }> = {
@@ -15,7 +15,7 @@ export const ROOFS: Record<string, { top: number; side: number }> = {
 
 const awning = { safe: false, thin: true, bounce: true }
 const tiles = { safe: false, thin: true, crumble: null }
-const turret = { safe: false, thin: true }
+const turret = { thin: true }
 
 export function istanbul(): World {
     const platforms: Platform[] = []
@@ -33,40 +33,40 @@ export function istanbul(): World {
         return from + down
     }
 
-    // Up from the street to the first terminal
+    // Up from the street to the first sign
     add("block", 0, 620, 1150)
     add("awning", 150, 660, 230, awning)
     add("block", 160, 350, 760)
-    add("tiles", 230, 320, 200, tiles)
-    add("tiles", 250, 250, 190, tiles)
-    add("tiles", 300, 330, 190, tiles)
-    const first = add("block", 240, 350, 1300)
+    add("tiles", 180, 330, 230, tiles)
+    add("tiles", 190, 290, 230, tiles)
+    add("tiles", 200, 330, 230, tiles)
+    const first = add("block", 180, 350, 1300)
     // The first long slide down, then back up the turrets
     let low = zip(50, 250, 1500, 420)
     const landing = add("block", 60, low + 230, 720)
     add("awning", 150, low + 270, 220, awning)
-    add("turret", 190, low - 20, 170, turret)
-    add("turret", 250, low - 110, 160, turret)
-    add("tiles", 290, low - 60, 200, tiles)
-    const second = add("block", 250, low - 80, 1400)
+    add("turret", 170, low + 10, 210, turret)
+    add("turret", 200, low - 60, 210, turret)
+    add("tiles", 200, low - 50, 240, tiles)
+    const second = add("block", 180, low - 80, 1400)
     // Two cables with nothing under the gap between them
     low = zip(50, 250, 900, 230)
-    low = zip(330, 0, 1000, 300, low + 40)
+    low = zip(210, 0, 1000, 300, low + 30)
     const middle = add("block", 60, low + 230, 640)
     add("awning", 150, low + 270, 210, awning)
-    add("awning", 270, low + 20, 210, awning)
-    add("tiles", 240, low - 230, 190, tiles)
-    add("tiles", 270, low - 290, 180, tiles)
-    add("tiles", 320, low - 210, 180, tiles)
-    const third = add("block", 250, low - 230, 1500)
+    add("awning", 210, low + 40, 240, awning)
+    add("tiles", 180, low - 200, 230, tiles)
+    add("tiles", 200, low - 240, 230, tiles)
+    add("tiles", 210, low - 210, 230, tiles)
+    const third = add("block", 180, low - 230, 1500)
     // The last and longest, down to the boss
     low = zip(50, 250, 1000, 260)
-    low = zip(380, 0, 1100, 280, low + 70)
+    low = zip(220, 0, 1100, 280, low + 40)
     const arena = add("block", 60, low + 230, 1900)
 
     const at = (i: number, along: number) => ({ x: platforms[i].x + along, y: platforms[i].y })
     const over = (i: number, along: number, up: number) => ({ x: platforms[i].x + along, y: platforms[i].y - up })
-    const goal = (id: string, i: number, along: number) => ({ id, ...at(i, along), gate: platforms[i].x + platforms[i].w - 90, done: false })
+    const goal = (id: string, i: number, along: number) => ({ id, ...at(i, along), done: false })
     /** Hanging below a cable, where his chest passes */
     const under = (i: number, share: number) => {
         const z = zips[i]
@@ -79,6 +79,7 @@ export function istanbul(): World {
         name: "Istanbul",
         start: 220,
         end: end.x + end.w,
+        person: at(2, 330),
         exit: { x: end.x + 950, y: end.y },
         platforms,
         goals: [goal("ceh", first, 1020), goal("mean", second, 1120), goal("gcloud", third, 1220)],
@@ -104,7 +105,7 @@ export function istanbul(): World {
         cats: [
             { ...at(0, 860), says: "Awnings bounce. Hold jump to go higher." },
             { ...at(2, 560), says: "Old tiles. Don't stand about." },
-            { ...at(first, 180), says: "Jump at the cable past the gate. It'll hold." },
+            { ...at(first, 180), says: "Jump at the cable at the end. It'll hold." },
             { ...at(second, 190), says: "Two cables. Jump off one to reach the next." },
             { ...at(third, 190), says: "It says one thing and does another. Watch its eyes." },
             { ...at(arena, 150), says: "Blue eyes send your light back. Orange ones don't." },

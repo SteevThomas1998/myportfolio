@@ -5,9 +5,9 @@ import { createChase } from "./chase"
 // Dublin: the quays. Buses and barges to ride, three boxes of the old shop to
 // carry over the Liffey, then a run for the switch with The Migration behind.
 
-const bus = (x: number, every: number, from = 0) => ({ safe: false, thin: true, drift: { x, y: 0, every, from } })
-const barge = (x: number, every: number, from = 0) => ({ safe: false, thin: true, drift: { x, y: 8, every, from } })
-const girder = (y: number, every: number, from = 0) => ({ safe: false, thin: true, drift: { x: 0, y, every, from } })
+const bus = (x: number, every: number, from = 0) => ({ thin: true, drift: { x, y: 0, every, from } })
+const barge = (x: number, every: number, from = 0) => ({ thin: true, afloat: 73, drift: { x, y: 4, every, from } })
+const girder = (y: number, every: number, from = 0) => ({ thin: true, drift: { x: 0, y, every, from } })
 const slates = { safe: false, thin: true, crumble: null }
 
 /** Where he stands on each picture, as shares of it: how far down, and how far in from each side */
@@ -29,15 +29,15 @@ export function makeDublin(): World {
     }
     // The first quay, and the buses to Griffith College
     add("block", 0, 600, 1150)
-    const firstBus = add("bus", 250, 540, 370, bus(120, 6.4))
-    add("bus", 300, 540, 370, bus(120, 6.4, Math.PI))
+    const firstBus = add("bus", 250, 540, 370, bus(80, 7))
+    add("bus", 300, 540, 370, bus(80, 7, Math.PI))
     const college = add("block", 250, 600, 1300)
     // The Liffey, with the old shop's boxes left out on it
-    const bargeOne = add("barge", 210, 712, 440, barge(100, 6))
-    const liftOne = add("girder", 200, 560, 250, girder(110, 5))
-    const bargeTwo = add("barge", 210, 712, 440, barge(110, 5.4, 2))
-    const liftTwo = add("girder", 210, 540, 230, girder(120, 4.6))
-    const liftThree = add("girder", 240, 420, 230, girder(120, 4.6, Math.PI))
+    const bargeOne = add("barge", 210, 712, 440, barge(60, 7))
+    const liftOne = add("girder", 180, 590, 270, girder(70, 5.6))
+    const bargeTwo = add("barge", 210, 712, 440, barge(60, 7, 2))
+    const liftTwo = add("girder", 180, 580, 260, girder(70, 5.4))
+    const liftThree = add("girder", 190, 510, 260, girder(70, 5.4, Math.PI))
     const shop = add("block", 230, 600, 1450)
     add("slates", 220, 560, 200, slates)
     const slate = add("slates", 250, 500, 200, slates)
@@ -64,7 +64,7 @@ export function makeDublin(): World {
 
     const at = (i: number, along: number) => ({ x: platforms[i].x + along, y: platforms[i].y })
     const over = (i: number, along: number, up: number) => ({ x: platforms[i].x + along, y: platforms[i].y - up })
-    const goal = (id: string, i: number, along: number) => ({ id, ...at(i, along), gate: platforms[i].x + platforms[i].w - 90, done: false })
+    const goal = (id: string, i: number, along: number) => ({ id, ...at(i, along), done: false })
     const crate = (name: string, i: number, along: number) => ({ name, on: platforms[i], along, ...at(i, along), state: "waiting" as const })
     const spots = [over(firstBus, 185, 210), over(liftOne, 125, 330), over(liftThree, 115, 330), over(slate, 100, 200)]
     const from = platforms[start].x + 420
@@ -75,6 +75,8 @@ export function makeDublin(): World {
         start: 220,
         end: x,
         exit: at(last, 1350),
+        person: at(0, 600),
+        posters: [{ slug: "rehoboth-church", name: "Rehoboth, Dublin", image: "/images/projects/rehoboth.png", ...at(shop, 480) }],
         platforms,
         goals: [goal("msc", college, 1020), { ...goal("ledivano", shop, 1170), crates: true }],
         guards: [
@@ -102,8 +104,8 @@ export function makeDublin(): World {
         ],
         cats: [
             { ...at(0, 880), says: "Buses come in pairs. Wait for a good one." },
-            { ...at(college, 170), says: "Three boxes on the river. Fall in and they all go back." },
-            { ...at(shop, 170), says: "Boxes are safe once you're on this side." },
+            { ...at(college, 170), says: "Three boxes out on the river. The new shop needs them all." },
+            { ...at(shop, 170), says: "Missed a box? You can go back for it." },
             { ...at(start, 210), says: "Something's coming. Run. Slide under the bars." },
             { ...at(rest, 330), says: "Turn and fire at its eye if it gets close." },
         ],

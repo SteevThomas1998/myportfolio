@@ -1,5 +1,5 @@
 // The Plugin Hydra: a serpent of tangled plugins. Only one of its heads is the
-// real conflict, and its eye flickers amber. Cut any other and two grow back.
+// real conflict, and its eye flickers amber. Cut any other and two grow back, or one on Easy.
 
 import type { Bug } from "./combat"
 import type { Player } from "./physics"
@@ -131,7 +131,7 @@ export function stepHydra(h: Hydra, dt: number, p: Player, hooks: Hooks) {
 }
 
 /** A head has been cut. Says whether the whole thing is beaten. */
-export function cut(h: Hydra, bug: Bug, hooks: Pick<Hooks, "random">): "grew" | "stage" | "beaten" {
+export function cut(h: Hydra, bug: Bug, hooks: Pick<Hooks, "random">, grows = 2): "grew" | "stage" | "beaten" {
     const head = h.heads.find((o) => o.bug === bug)
     h.heads = h.heads.filter((o) => o !== head)
     if (head && head.perch === h.real) {
@@ -143,6 +143,6 @@ export function cut(h: Hydra, bug: Bug, hooks: Pick<Hooks, "random">): "grew" | 
         return "stage"
     }
     const room = free(h).sort(() => hooks.random() - 0.5)
-    h.coming.push(...room.slice(0, 2).map((perch, i) => ({ t: 1.2 + i * 0.5, perch })))
+    h.coming.push(...room.slice(0, grows).map((perch, i) => ({ t: 1.2 + i * 0.5, perch })))
     return "grew"
 }
