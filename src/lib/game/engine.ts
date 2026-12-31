@@ -1,35 +1,72 @@
 import { createCombat, LANE_Y, POWER_TIME, type Bug, type CombatEvent, type Level, type Power } from "./combat"
 import { crossing, daylight, later, START_HOUR, sweep, untilNext, type Sky } from "./daylight"
-import { buildings, cinemas, DOOR_W, doors, FACADE_RATIO, PHONE_H, phone, PROJECTOR_H, SCREEN_W, skills, START_X, TOOLS, toolSpots, WORLD_END, type Tool } from "./level"
-import { respawn, spawn, step, STEP, type Input } from "./physics"
+import { STAGES, type Head } from "./hydra"
+import { DECKS } from "./kerala"
+import { loosePages } from "./cv"
+import { cinemas, DOOR_W, doors as manchesterDoors, FACADE_RATIO, PHONE_H, phone as manchesterPhone, PROJECTOR_H, SCREEN_W, TOOLS, type BuildingArt, type Tool } from "./level"
+import { endOf, HANG, respawn, spawn, step, STEP, swayRopes, type Input } from "./physics"
+import { moveWorld, waterAt, type Platform, type World, type WorldId } from "./world"
 
 /** Artwork and the width it is drawn from: [path, desktop, phone]. No width means the file as it is. */
-const FIRST = {
-    blackout: ["/cinema/game/blackout.webp", 1920, 1080],
-    mid: ["/cinema/game/mid.webp", 1920, 1080],
-    mill: ["/cinema/game/mill.webp", 1920, 1080],
-    hero: ["/cinema/game/projectionist.webp"],
-    reel: ["/cinema/game/reel.webp"],
-} as const
-const LATER = {
-    night: ["/cinema/game/night.webp", 1920, 1080],
-    dawn: ["/cinema/dawn/hero-plate.webp", 1920, 1080],
-    day: ["/cinema/game/day.webp", 1920, 1080],
-    lights: ["/cinema/game/lights.webp", 1920, 1080],
-    warehouse: ["/cinema/game/warehouse.webp", 1200, 828],
-    narrow: ["/cinema/game/narrow.webp", 1080, 828],
-    screen: ["/cinema/game/screen.webp", 1080, 828],
-    projector: ["/cinema/game/projector.webp"],
-    door: ["/cinema/game/door.webp"],
-    phone: ["/cinema/game/phone.webp"],
+type Plates = Record<string, readonly [string, number?, number?]>
+const HERO: Plates = { hero: ["/cinema/game/projectionist.webp"] }
+/** The bugs and his extra moves turn up everywhere */
+const CAST: Plates = {
     crawler: ["/cinema/game/crawler.webp"],
     flyer: ["/cinema/game/flyer.webp"],
     moves: ["/cinema/game/moves.webp"],
     moth: ["/cinema/game/moth.webp"],
-    boss: ["/cinema/game/boss.webp"],
+}
+const ART: Record<WorldId, { first: Plates; later: Plates }> = {
+    manchester: {
+        first: {
+            ...HERO,
+            blackout: ["/cinema/game/blackout.webp", 1920, 1080],
+            mid: ["/cinema/game/mid.webp", 1920, 1080],
+            mill: ["/cinema/game/mill.webp", 1920, 1080],
+            reel: ["/cinema/game/reel.webp"],
+        },
+        later: {
+            ...CAST,
+            night: ["/cinema/game/night.webp", 1920, 1080],
+            dawn: ["/cinema/dawn/hero-plate.webp", 1920, 1080],
+            day: ["/cinema/game/day.webp", 1920, 1080],
+            lights: ["/cinema/game/lights.webp", 1920, 1080],
+            warehouse: ["/cinema/game/warehouse.webp", 1200, 828],
+            narrow: ["/cinema/game/narrow.webp", 1080, 828],
+            screen: ["/cinema/game/screen.webp", 1080, 828],
+            projector: ["/cinema/game/projector.webp"],
+            door: ["/cinema/game/door.webp"],
+            phone: ["/cinema/game/phone.webp"],
+            boss: ["/cinema/game/boss.webp"],
+        },
+    },
+    kerala: {
+        first: {
+            ...HERO,
+            blackout: ["/cinema/kerala/dusk.webp", 1920, 1080],
+            mid: ["/cinema/kerala/palms.webp", 1920, 1080],
+            bank: ["/cinema/kerala/bank.webp", 1920, 1080],
+            props: ["/cinema/kerala/props.webp"],
+        },
+        later: {
+            ...CAST,
+            boat: ["/cinema/kerala/boat.webp"],
+            night: ["/cinema/kerala/night.webp", 1920, 1080],
+            dawn: ["/cinema/kerala/dawn.webp", 1920, 1080],
+            day: ["/cinema/kerala/day.webp", 1920, 1080],
+        },
+    },
+}
+export type Art = Partial<Record<string, HTMLImageElement>> & { world: WorldId; shots: Map<number, HTMLImageElement> }
+
+/** Where each picture is in kerala/props.webp: x, y, width, height */
+const PROPS = {
+    palm: [0, 0, 520, 779], house: [528, 0, 440, 461], lamp: [976, 0, 130, 409], head: [0, 787, 400, 401], terminal: [408, 787, 300, 396],
+    fish: [716, 787, 230, 263], jetty: [0, 1196, 420, 213], canoe: [428, 1196, 620, 133], neck: [1056, 1196, 170, 96],
 } as const
-type Plate = keyof typeof FIRST | keyof typeof LATER
-export type Art = Partial<Record<Plate, HTMLImageElement>> & { shots: (HTMLImageElement | undefined)[] }
+type Prop = keyof typeof PROPS
+const isProp = (v: string): v is Prop => v in PROPS
 
 /** The site's own image resizer: smaller files, and smaller still on phones */
 const sized = (path: string, width?: number) => (width ? `/_next/image?url=${encodeURIComponent(path)}&w=${width}&q=75` : path)
@@ -46,18 +83,19 @@ const image = (src: string) =>
  * Loads what the opening roof needs, then everything further along in the
  * background. Anything still on its way is left undrawn until it arrives.
  */
-export async function loadArt(small: boolean): Promise<Art> {
-    const art: Art = { shots: [] }
-    const fetchAll = (set: Partial<Record<Plate, readonly [string, number?, number?]>>) =>
+export async function loadArt(small: boolean, world: WorldId): Promise<Art> {
+    const pictures: Partial<Record<string, HTMLImageElement>> = {}
+    const art = Object.assign(pictures, { world, shots: new Map<number, HTMLImageElement>() }) as Art
+    const fetchAll = (set: Plates) =>
         Promise.all(
             Object.entries(set).map(async ([key, [path, wide, narrow]]) => {
-                art[key as Plate] = await image(sized(path, small ? narrow : wide))
+                pictures[key] = await image(sized(path, small ? narrow : wide))
             })
         )
-    await fetchAll(FIRST)
+    await fetchAll(ART[world].first)
     const later = async () => {
-        await fetchAll(LATER)
-        await Promise.all(cinemas.map(async (c, i) => { art.shots[i] = await image(sized(c.reel.image, small ? 828 : 1200)) }))
+        await fetchAll(ART[world].later)
+        if (world === "manchester") await Promise.all(cinemas.map(async (c, i) => { art.shots.set(i, await image(sized(c.reel.image, small ? 828 : 1200))) }))
     }
     // One more try covers a dropped connection
     void later().catch(() => later().catch(() => {}))
@@ -65,7 +103,7 @@ export async function loadArt(small: boolean): Promise<Art> {
 }
 
 export type GameEvent =
-    | { type: "jump" | "land" | "fall" | "slide" | "finale" }
+    | { type: "jump" | "land" | "fall" | "slide" | "catch" | "finale" }
     | { type: "skill"; name: string }
     | { type: "lit"; index: number }
     /** What the player is standing at, if anything */
@@ -73,16 +111,19 @@ export type GameEvent =
     | { type: "door"; index: number }
     | { type: "phone" }
     | { type: "tool"; name: Tool }
+    /** A terminal to fix, or one already fixed to read again */
+    | { type: "terminal"; index: number }
     | CombatEvent
 
 export interface Spot {
-    kind: "cinema" | "door" | "phone"
+    kind: "cinema" | "terminal" | "door" | "phone"
     index: number
 }
 
 interface Options {
     canvas: HTMLCanvasElement
     art: Art
+    world: World
     lit: string[]
     skills: string[]
     x: number | null
@@ -104,7 +145,10 @@ const IDLE = 16
 const AIR = 12
 const HERO_H = 168
 const PHONE_W = (PHONE_H * 260) / 672
-const BUG = { crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 }, moth: { w: 165, h: 151 }, boss: { w: 470, h: 315 } }
+const BUG: Record<Bug["kind"], { w: number; h: number }> = {
+    crawler: { w: 150, h: 103 }, flyer: { w: 150, h: 137 }, moth: { w: 165, h: 151 }, boss: { w: 470, h: 315 },
+    fish: { w: 118, h: 135 }, head: { w: 236, h: 237 },
+}
 /** Seconds before a used tool comes back */
 const TOOL_REST = 25
 const POWER_COLOUR: Record<Power, string> = { shield: "#7cc4ff", air: "#ffc04d", beam: "#6ff0e0" }
@@ -116,7 +160,7 @@ const PANEL = { x: 0.03, y: 0.047, w: 0.94, h: 0.51 }
 /** Countdown leader before the picture appears */
 const LEADER = 1.5
 
-export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save }: Options) {
+export function createGame({ canvas, art, world, calm, level, onEvent, onFrame, ...save }: Options) {
     const ctx = canvas.getContext("2d")!
     // The site's own faces, under the names the page gave them
     const face = (name: string) => getComputedStyle(document.body).getPropertyValue(name) || "monospace"
@@ -125,19 +169,27 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
     const input: Input & { fire: boolean } = { left: false, right: false, jump: false, down: false, fire: false }
     const got = new Set(save.skills)
     // Seconds since each screen was lit; saved ones start fully on
-    const litFor: (number | null)[] = cinemas.map((c) => (save.lit.includes(c.reel.slug) ? 99 : null))
-    const player = spawn(save.x ?? START_X)
+    const kerala = world.id === "kerala"
+    const goals = world.goals
+    for (const g of goals) g.done = save.lit.includes(g.id)
+    const litFor: (number | null)[] = goals.map((g) => (g.done ? 99 : null))
+    const player = spawn(world, save.x ?? world.start)
+    const doors = kerala ? [] : manchesterDoors
+    const phone = kerala ? null : manchesterPhone
     const pops: { x: number; y: number; text: string; age: number }[] = []
     const sparks: { x: number; y: number; vx: number; vy: number; age: number; size: number }[] = []
-    const fight = createCombat(level, (i) => litFor[i] !== null)
+    const fight = createCombat(level, world)
     const rain = Array.from({ length: calm ? 0 : 130 }, () => ({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.6 }))
 
     // Tools to pick up, and how long until each is back
-    const tools = toolSpots.map((t) => ({ ...t, rest: 0 }))
+    const tools = world.tools.map((t) => ({ ...t, rest: 0 }))
     let elapsed = save.elapsed
     let near: Spot | null = null
-    let finale = litFor.every((t) => t !== null) ? -1 : 0
-    let power = litFor.filter((t) => t !== null).length / cinemas.length
+    const allLit = () => litFor.every((t) => t !== null)
+    /** Whether the boss at the way out has been beaten in this run */
+    let beaten = false
+    let finale = allLit() && !kerala ? -1 : 0
+    let power = litFor.filter((t) => t !== null).length / goals.length
     let time = 0
     let shake = 0
     let raf = 0
@@ -165,18 +217,25 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         if (!near) return
         if (near.kind === "door") return onEvent({ type: "door", index: near.index })
         if (near.kind === "phone") return onEvent({ type: "phone" })
-        if (litFor[near.index] !== null || fight.guarding(near.index)) return
-        litFor[near.index] = 0
+        if (fight.guarding(near.index)) return
+        if (near.kind === "terminal") return onEvent({ type: "terminal", index: near.index })
+        if (litFor[near.index] === null) light(near.index)
+    }
+
+    function light(index: number) {
+        litFor[index] = 0
+        goals[index].done = true
         fight.hits = fight.maxHits
-        onEvent({ type: "lit", index: near.index })
+        onEvent({ type: "lit", index })
     }
 
     function onFight(e: CombatEvent) {
         if (e.type === "fixed") {
             const big = e.bug.kind === "boss"
             const y = e.bug.y - (big ? 150 : e.bug.kind === "crawler" ? 40 : 0)
-            pops.push({ x: e.bug.x, y: y + 40, text: big ? "Legacy Code: refactored" : `${e.bug.name}: fixed`, age: 0 })
+            pops.push({ x: e.bug.x, y: y + 40, text: big ? (kerala ? "Plugin conflict: resolved" : "Legacy Code: refactored") : `${e.bug.name}: fixed`, age: 0 })
             if (big) shake = calm ? 0 : 0.7
+            if (big && kerala) beaten = true
             for (let i = 0; i < (calm ? 6 : big ? 70 : 18); i++) {
                 const a = Math.random() * Math.PI * 2
                 const v = (120 + Math.random() * 320) * (big ? 2 : 1)
@@ -184,10 +243,17 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             }
         } else if (e.type === "hit" || e.type === "down") shake = calm ? 0 : 0.3
         else if (e.type === "roar") shake = calm ? 0 : 0.6
+        else if (e.type === "slam") shake = calm ? 0 : 0.35
+        else if (e.type === "parry") pops.push({ x: player.x, y: player.y - 60, text: "Sent back!", age: 0 })
+        else if (e.type === "grew") pops.push({ x: e.bug.x, y: e.bug.y + 60, text: "Not the conflict. Two more!", age: 0 })
+        else if (e.type === "stage") {
+            shake = calm ? 0 : 0.5
+            pops.push({ x: e.bug.x, y: e.bug.y + 60, text: "Conflict found!", age: 0 })
+        }
         else if (e.type === "shielded") pops.push({ x: player.x, y: player.y - 60, text: "TypeScript caught that", age: 0 })
         if (e.type === "down") {
             // A retake starts from the near end of the roof
-            Object.assign(player, spawn(player.roof.x + 120))
+            Object.assign(player, spawn(world, player.safe.x + 120))
             fight.reset()
         }
         onEvent(e)
@@ -207,21 +273,23 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         acc = Math.min(acc + dt, 0.1)
         while (acc >= STEP) {
             acc -= STEP
-            const e = step(player, input)
+            moveWorld(world, STEP)
+            const e = step(player, input, world)
+            swayRopes(world, player, STEP)
             fight.step(STEP, player, input.fire, sky.dark, onFight)
             if (!e) continue
             if (e === "fall") {
-                respawn(player)
+                respawn(player, world)
                 fight.reset()
                 shake = calm ? 0 : 0.35
             }
             onEvent({ type: e })
         }
 
-        for (const s of skills) {
+        for (const s of world.pickups) {
             if (got.has(s.name) || Math.abs(s.x - player.x) > 62 || Math.abs(s.y - (player.y - 80)) > 105) continue
             got.add(s.name)
-            pops.push({ x: s.x, y: s.y, text: s.name, age: 0 })
+            pops.push({ x: s.x, y: s.y, text: kerala ? `CV page: ${loosePages[s.name].short}` : s.name, age: 0 })
             onEvent({ type: "skill", name: s.name })
         }
         for (const t of tools) {
@@ -234,7 +302,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             onEvent({ type: "tool", name: t.tool })
         }
         // The clock runs until the last screen is lit
-        if (running && litFor.some((l) => l === null)) elapsed += dt
+        if (running && (!allLit() || (kerala && !beaten && finale === 0))) elapsed += dt
         for (const p of pops) p.age += dt
         for (const p of sparks) {
             p.age += dt
@@ -245,11 +313,11 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         while (sparks.length && sparks[0].age > 0.7) sparks.shift()
         if (pops.length && pops[0].age > 1.6) pops.shift()
 
-        const cinema = cinemas.findIndex((c) => Math.abs(player.x - c.projectorX - 40) < 130 && Math.abs(player.y - c.y) < 160)
+        const goal = goals.findIndex((g) => Math.abs(player.x - g.x) < 130 && Math.abs(player.y - g.y) < 160)
         const door = doors.findIndex((d) => Math.abs(player.x - d.x) < 95 && Math.abs(player.y - d.y) < 160)
-        const ringing = Math.abs(player.x - phone.x) < 90 && Math.abs(player.y - phone.y) < 160
-        const kind = cinema !== -1 ? "cinema" : door !== -1 ? "door" : ringing ? "phone" : null
-        const index = kind === "cinema" ? cinema : kind === "door" ? door : 0
+        const ringing = !!phone && Math.abs(player.x - phone.x) < 90 && Math.abs(player.y - phone.y) < 160
+        const kind = goal !== -1 ? (kerala ? "terminal" : "cinema") : door !== -1 ? "door" : ringing ? "phone" : null
+        const index = goal !== -1 ? goal : kind === "door" ? door : 0
         if (kind !== (near?.kind ?? null) || (near && index !== near.index)) {
             near = kind && { kind, index }
             onEvent({ type: "near", at: near })
@@ -261,13 +329,12 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             if (t > LEADER || t + dt <= LEADER) return
             // As the picture comes on, the day moves on with it. The last one
             // brings dusk, when the whole city's lights show best.
-            const all = litFor.every((l) => l !== null)
-            const ahead = all ? (START_HOUR - hour + 24) % 24 : untilNext(hour)
+            const ahead = allLit() && !kerala ? (START_HOUR - hour + 24) % 24 : untilNext(hour)
             run = { ...sweep(hour, ahead), time: 0 }
         })
         const on = litFor.filter((t) => t !== null && t > LEADER).length
-        power += (on / cinemas.length - power) * Math.min(1, dt * 1.4)
-        if (finale >= 0 && on === cinemas.length) {
+        power += (on / goals.length - power) * Math.min(1, dt * 1.4)
+        if (finale >= 0 && on === goals.length && (!kerala || beaten || (!fight.level && player.x > (world.finish ?? 0)))) {
             finale += dt
             // Time to watch the lights come up across the city
             if (finale > 5) {
@@ -279,8 +346,8 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
 
         // On narrow views, pull back in a fight so every bug firing is in view...
         const across = (baseView() * canvas.width) / canvas.height
-        const boss = fight.boss?.bug.awake ? fight.boss.bug : null
-        const room = boss ? 1120 : 900
+        const boss = fight.boss?.bug.awake ? fight.boss.bug : fight.hydra?.awake ? { x: fight.hydra.x - 170 } : null
+        const room = boss ? (kerala ? 1240 : 1120) : 900
         const fighting = across < room && fight.bugs.some((b) => b.awake)
         fight.sight = Math.min(800, Math.max(across, room) / 2 + 190)
         // ...and at a lit screen, to frame the whole picture
@@ -340,7 +407,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
     function middle() {
         const [r, g, b, strength] = sky.haze
         const tint = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${strength.toFixed(2)})`
-        if (!art.mid || strength < 0.005) return art.mid
+        if (!art.mid || (strength < 0.005 && !kerala)) return art.mid
         if (tint !== hazed) {
             hazed = tint
             haze.width = Math.min(1600, art.mid.naturalWidth)
@@ -350,6 +417,15 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             h.globalCompositeOperation = "source-atop"
             h.fillStyle = tint
             h.fillRect(0, 0, haze.width, haze.height)
+            if (kerala) {
+                // The far bank fades into the lagoon rather than ending in a line
+                const fade = h.createLinearGradient(0, haze.height * 0.5, 0, haze.height * 0.68)
+                fade.addColorStop(0, "rgba(0,0,0,0)")
+                fade.addColorStop(1, "#000")
+                h.globalCompositeOperation = "destination-out"
+                h.fillStyle = fade
+                h.fillRect(0, haze.height * 0.5, haze.width, haze.height)
+            }
         }
         return haze
     }
@@ -385,7 +461,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             ctx.rect(px, py, pw, ph)
             ctx.clip()
             if (showing) {
-                const shot = art.shots[i]
+                const shot = art.shots.get(i)
                 const s = !shot ? 1 : Math.max(pw / shot.naturalWidth, ph / shot.naturalHeight)
                 const flicker = calm ? 1 : 0.95 + Math.sin(time * 47) * 0.02 + Math.sin(time * 13) * 0.02
                 ctx.fillStyle = "#fff"
@@ -463,6 +539,305 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         ctx.globalCompositeOperation = "source-over"
     }
 
+    const shades = new Map<string, { at: number; canvas: HTMLCanvasElement }>()
+    /** A picture darkened for the time of day, redrawn only when the light has moved on */
+    function shaded(key: string, strength = 0.6) {
+        const img = art[key]
+        if (!img) return undefined
+        const at = Math.round(sky.shade * strength * 16)
+        const was = shades.get(key)
+        if (was?.at === at) return was.canvas
+        const canvas = was?.canvas ?? document.createElement("canvas")
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const c = canvas.getContext("2d")!
+        c.drawImage(img, 0, 0)
+        c.globalCompositeOperation = "source-atop"
+        c.fillStyle = `rgba(5,10,20,${at / 16})`
+        c.fillRect(0, 0, canvas.width, canvas.height)
+        shades.set(key, { at, canvas })
+        return canvas
+    }
+    const prop = (name: Prop, x: number, y: number, w: number, sheet: CanvasImageSource | undefined = shaded("props", 0.45)) => {
+        const [sx, sy, sw, sh] = PROPS[name]
+        if (sheet) ctx.drawImage(sheet, sx, sy, sw, sh, x, y, w, (w * sh) / sw)
+        return (w * sh) / sw
+    }
+    const glow = (x: number, y: number, size: number, rgb: string, alpha: number) => {
+        const light = ctx.createRadialGradient(x, y, 2, x, y, size)
+        light.addColorStop(0, `rgba(${rgb},${alpha})`)
+        light.addColorStop(1, `rgba(${rgb},0)`)
+        ctx.globalCompositeOperation = "lighter"
+        ctx.fillStyle = light
+        ctx.fillRect(x - size, y - size, size * 2, size * 2)
+        ctx.globalCompositeOperation = "source-over"
+    }
+
+    function drawBackwaters(seen: (x: number, w: number, pad?: number) => boolean) {
+        // The palms the ropes hang from stand behind everything
+        for (const rope of world.ropes) {
+            if (!seen(rope.x, 0, 600)) continue
+            const w = 660
+            prop("palm", rope.x - w * 0.49, rope.y - w * 0.46, w)
+        }
+        for (const p of world.platforms) if (seen(p.x, p.w, 120)) drawPlatform(p)
+        for (const rope of world.ropes) {
+            if (!seen(rope.x, 0, 600)) continue
+            const end = endOf(rope)
+            ctx.lineCap = "round"
+            for (const [width, colour] of [[9, "rgba(20,14,8,0.8)"], [5, "#c99a5b"]] as const) {
+                ctx.strokeStyle = colour
+                ctx.lineWidth = width
+                ctx.beginPath()
+                ctx.moveTo(rope.x, rope.y)
+                ctx.quadraticCurveTo((rope.x + end.x) / 2 - rope.speed * 16, (rope.y + end.y) / 2, end.x, end.y)
+                ctx.stroke()
+            }
+            ctx.fillStyle = "#e0b272"
+            ctx.beginPath()
+            ctx.ellipse(end.x, end.y, 11, 15, -rope.angle, 0, Math.PI * 2)
+            ctx.fill()
+            if (player.rope !== rope) glow(end.x, end.y, 60, "255,190,110", calm ? 0.4 : 0.35 + Math.sin(time * 4) * 0.15)
+        }
+        goals.forEach((g, i) => {
+            if (seen(g.x, 0, 500)) drawTerminal(i)
+        })
+    }
+
+    function drawPlatform(p: Platform) {
+        if (p.art === "bank") {
+            const bank = shaded("bank", 0.55)
+            const across = 1300
+            const h = (across * 875) / 2000
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(p.x, p.y - 30, p.w, h + 30)
+            ctx.clip()
+            for (let i = 0; i * across < p.w; i++) {
+                ctx.save()
+                // Mirrored turn by turn, so the joins meet
+                ctx.translate(p.x + i * across + (i % 2 ? across : 0), p.y - h * DECKS.bank.top)
+                ctx.scale(i % 2 ? -1 : 1, 1)
+                if (bank) ctx.drawImage(bank, 0, 0, across + 1, h)
+                else {
+                    ctx.fillStyle = "#2a1712"
+                    ctx.fillRect(0, h * DECKS.bank.top, across, h)
+                }
+                ctx.restore()
+            }
+            ctx.restore()
+            return
+        }
+        const deck = DECKS[p.art]
+        const w = p.w / (1 - deck.side * 2)
+        const x = p.x - w * deck.side
+        if (isProp(p.art)) {
+            const [, , pw, ph] = PROPS[p.art]
+            prop(p.art, x, p.y - ((w * ph) / pw) * deck.top, w)
+        } else {
+            const boat = shaded("boat", 0.5)
+            if (!boat) {
+                ctx.fillStyle = "#1c1410"
+                ctx.fillRect(p.x, p.y, p.w, 60)
+                return
+            }
+            const h = (w * boat.height) / boat.width
+            ctx.drawImage(boat, x, p.y - h * deck.top, w, h)
+            // Lamps in the cabin, brighter after dark
+            for (const at of [0.39, 0.5, 0.612]) glow(x + w * at, p.y + h * 0.47, 70, "255,180,90", 0.12 + (1 - sky.sun) * 0.3)
+        }
+    }
+
+    function drawTerminal(i: number) {
+        const g = goals[i]
+        const t = litFor[i]
+        const w = 156
+        const h = (w * 396) / 300
+        const top = g.y - h + 4
+        prop("lamp", g.x + 104, g.y - 196, 62)
+        prop("terminal", g.x - w / 2, top, w)
+        const here = near?.kind === "terminal" && near.index === i
+        const screen = { x: g.x - w * 0.02, y: top + h * 0.355 }
+        if (t === null) {
+            // Broken: the screen flickers red while bugs have it, then waits
+            const busy = fight.guarding(i) > 0
+            glow(screen.x, screen.y, here ? 110 : 84, busy ? "255,80,60" : "110,235,255", (calm || Math.sin(time * 9 + i) > -0.6 ? 0.55 : 0.15) + (here ? 0.15 : 0))
+        } else {
+            glow(screen.x, screen.y, 90, "255,190,110", 0.5)
+            glow(g.x + 135, g.y - 176, 150 + (calm ? 0 : Math.sin(time * 7) * 8), "255,190,90", Math.min(1, t) * 0.9)
+        }
+        if (g.gate === undefined || (t !== null && t > 0.8)) return
+        const open = t === null ? 0 : t / 0.8
+        const high = 330
+        ctx.fillStyle = "#1b1d22"
+        ctx.fillRect(g.gate - 11, g.y - high - 16, 22, 16)
+        ctx.fillRect(g.gate - 14, g.y - 10, 28, 12)
+        ctx.globalAlpha = 1 - open
+        for (const [width, colour] of [[20, "rgba(255,60,40,0.22)"], [6, "#ff6a50"], [2, "#ffe9e2"]] as const) {
+            ctx.fillStyle = colour
+            ctx.fillRect(g.gate - width / 2, g.y - high, width, high - 8)
+        }
+        glow(g.gate, g.y - high / 2, 170, "255,70,50", 0.32)
+        ctx.globalAlpha = 1
+    }
+
+    /** Loose pages of his CV */
+    function drawPages(seen: (x: number, w: number, pad?: number) => boolean) {
+        for (const k of world.pickups) {
+            if (got.has(k.name) || !seen(k.x, 0, 80)) continue
+            const y = k.y + (calm ? 0 : Math.sin(time * 2.2 + k.x) * 8)
+            glow(k.x, y, 82, "255,214,150", 0.4)
+            ctx.save()
+            ctx.translate(k.x, y)
+            ctx.rotate(calm ? -0.08 : Math.sin(time * 1.6 + k.x) * 0.16)
+            ctx.fillStyle = "#07080c"
+            ctx.fillRect(-23, -30, 46, 60)
+            ctx.fillStyle = "#f3e8d2"
+            ctx.fillRect(-20, -27, 40, 54)
+            ctx.fillStyle = "#c4622a"
+            ctx.font = `15px ${sign}`
+            ctx.textAlign = "center"
+            ctx.textBaseline = "middle"
+            ctx.fillText("CV", 0, -14)
+            ctx.fillStyle = "rgba(40,30,20,0.55)"
+            for (const [at, wide] of [[-2, 28], [6, 24], [14, 28], [21, 16]]) ctx.fillRect(-14, at, wide, 3)
+            ctx.restore()
+        }
+    }
+
+    function drawFish(b: Bug) {
+        if (!b.awake || !art.props) return
+        const [sx, sy, sw, sh] = PROPS.fish
+        const { w, h } = BUG.fish
+        const t = (b.age % b.cool) / 1.25
+        ctx.save()
+        ctx.translate(b.x, b.y)
+        // Nose up on the way out of the water, down on the way back
+        ctx.rotate((t - 0.5) * -2.6 + 0.5)
+        ctx.drawImage(art.props, sx, sy, sw, sh, -w / 2, -h / 2, w, h)
+        ctx.restore()
+        glow(b.x, b.y, 60, "120,220,255", 0.35)
+    }
+
+    function drawHydra() {
+        const { hydra } = fight
+        if (!hydra || !art.props) return
+        const water = waterAt(world)
+        const neck = PROPS.neck
+        const order = [...hydra.heads].sort((a, b) => b.perch - a.perch)
+        for (const head of order) drawHead(head, hydra.x + 40 + head.perch * 26, water + 40, neck, head.perch === hydra.real)
+        if (!hydra.awake) return
+        // Its name, and a light for each stage still to go
+        const x = hydra.x - 640
+        const y = hydra.roofY - 440
+        ctx.font = `28px ${sign}`
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        const label = hydra.stunned > 0 ? "Regrouping" : world.boss.name
+        const wide = ctx.measureText(label).width + 44
+        ctx.fillStyle = "rgba(7,8,12,0.82)"
+        ctx.fillRect(x - wide / 2, y - 24, wide, 66)
+        ctx.fillStyle = "#ffd9d2"
+        ctx.fillText(label, x, y - 2)
+        for (let i = 0; i < STAGES; i++) {
+            ctx.fillStyle = i < STAGES - hydra.stage ? "#ff5a46" : "rgba(255,255,255,0.18)"
+            ctx.fillRect(x - 66 + i * 46, y + 20, 40, 10)
+        }
+    }
+
+    function drawHead(head: Head, rootX: number, rootY: number, neck: readonly number[], real: boolean) {
+        const { bug, mode } = head
+        const { w, h } = BUG.head
+        const props = art.props!
+        const at = { x: bug.x + w * 0.2, y: bug.y + h * 0.42 }
+        // The neck: links along a curve from the water to the back of the head
+        const bend = { x: rootX - 30 + Math.sin(time * 1.3 + head.perch) * 26, y: Math.min(at.y, rootY) - 90 }
+        const links = 11
+        for (let i = 0; i < links; i++) {
+            const t = i / (links - 1)
+            const u = 1 - t
+            const x = u * u * rootX + 2 * u * t * bend.x + t * t * at.x
+            const y = u * u * rootY + 2 * u * t * bend.y + t * t * at.y
+            const dx = 2 * u * (bend.x - rootX) + 2 * t * (at.x - bend.x)
+            const dy = 2 * u * (bend.y - rootY) + 2 * t * (at.y - bend.y)
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(Math.atan2(dy, dx))
+            const size = 104 - t * 22
+            ctx.drawImage(props, neck[0], neck[1], neck[2], neck[3], -size / 2, -size * 0.3, size, size * 0.6)
+            ctx.restore()
+        }
+        // Where a bite will land
+        if (mode === "rear") {
+            const near = 1 - Math.max(0, head.t) / 1
+            ctx.fillStyle = `rgba(255,70,50,${0.25 + near * 0.4})`
+            ctx.beginPath()
+            ctx.ellipse(head.mark, fight.hydra!.roofY + 3, 96, 14, 0, 0, Math.PI * 2)
+            ctx.fill()
+        }
+        ctx.save()
+        ctx.translate(bug.x, bug.y)
+        ctx.rotate(mode === "rear" ? -0.5 : mode === "bite" ? 0.35 : Math.sin(time * 1.5 + head.perch) * 0.06)
+        const jolt = bug.hurt > 0 && !calm ? Math.sin(time * 60) * 6 : 0
+        const [sx, sy, sw, sh] = PROPS.head
+        ctx.drawImage(props, sx, sy, sw, sh, -w / 2 + jolt, -h / 2, w, h)
+        const eye = { x: -w * 0.17 + jolt, y: -h * 0.3 }
+        // The real conflict gives itself away: its eye flickers amber
+        const tell = real && (calm ? time % 2 < 0.9 : time % 1.7 < 0.5)
+        glow(eye.x, eye.y, mode === "wait" ? (tell ? 74 : 46) : 84, tell ? "255,170,60" : mode === "wait" ? "120,230,255" : "255,80,60", tell ? 1 : 0.7)
+        if (tell) {
+            ctx.fillStyle = "#ffb347"
+            ctx.beginPath()
+            ctx.arc(eye.x, eye.y, 11, 0, Math.PI * 2)
+            ctx.fill()
+        }
+        ctx.restore()
+        if (mode === "low" || mode === "high") glow(bug.x - 90, fight.hydra!.roofY - LANE_Y[mode], 90, "255,70,60", 0.8)
+        const top = bug.y - h * 0.5 - 20
+        ctx.font = `16px ${pixel}`
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        const tag = ctx.measureText(bug.name).width + 16
+        ctx.fillStyle = "rgba(7,8,12,0.8)"
+        ctx.fillRect(bug.x - tag / 2, top - 14, tag, 34)
+        ctx.fillStyle = "#c9f4ff"
+        ctx.fillText(bug.name, bug.x, top - 2)
+        ctx.fillStyle = "rgba(255,255,255,0.2)"
+        ctx.fillRect(bug.x - 40, top + 11, 80, 5)
+        ctx.fillStyle = "#6ff0e0"
+        ctx.fillRect(bug.x - 40, top + 11, 80 * Math.max(0, bug.hp / bug.maxHp), 5)
+    }
+
+    /** The lagoon, in front of everything that stands in it */
+    function drawWater(left: number, vw: number, bottom: number) {
+        const surface = waterAt(world)
+        if (surface > bottom) return
+        const night = [8, 26, 40]
+        const noon = [26, 104, 104]
+        const tone = night.map((v, i) => Math.round(v + (noon[i] - v) * sky.sun))
+        const depth = ctx.createLinearGradient(0, surface, 0, surface + 260)
+        depth.addColorStop(0, `rgba(${tone.join(",")},0.72)`)
+        depth.addColorStop(1, `rgba(${tone.map((v) => Math.round(v * 0.6)).join(",")},0.97)`)
+        const line = (y: number, high: number, long: number, speed: number) => {
+            ctx.moveTo(left - 20, y)
+            for (let x = left - 20; x <= left + vw + 20; x += 22) ctx.lineTo(x, y + (calm ? 0 : Math.sin(x / long + time * speed) * high))
+        }
+        ctx.fillStyle = depth
+        ctx.beginPath()
+        line(surface, 4, 58, 1.7)
+        ctx.lineTo(left + vw + 20, bottom + 10)
+        ctx.lineTo(left - 20, bottom + 10)
+        ctx.fill()
+        const edge = sky.edge.map(Math.round).join(",")
+        for (const [down, high, long, speed, alpha, width] of [[0, 4, 58, 1.7, 0.6, 3], [26, 5, 90, -1.1, 0.2, 2], [62, 6, 130, 0.8, 0.13, 2]]) {
+            ctx.strokeStyle = `rgba(${edge},${alpha})`
+            ctx.lineWidth = width
+            ctx.beginPath()
+            line(surface + down, high, long, speed)
+            ctx.stroke()
+        }
+    }
+
     function drawDoor(i: number) {
         if (!art.door) return
         const d = doors[i]
@@ -491,7 +866,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
     }
 
     function drawPhone() {
-        if (!art.phone) return
+        if (!art.phone || !phone) return
         const here = near?.kind === "phone"
         ctx.drawImage(art.phone, phone.x - PHONE_W / 2, phone.y - PHONE_H + 3, PHONE_W, PHONE_H)
         const y = phone.y - PHONE_H * 0.5
@@ -715,7 +1090,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         // The grace at the start of a roof is quiet; only a hit makes him flicker
         const hurtFor = fight.hits < fight.maxHits ? fight.grace : 0
         const moving = Math.abs(player.vx) > 40
-        const frame = !player.grounded ? AIR : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
+        const frame = !player.grounded && !player.rope ? AIR : player.rope ? 9 : moving ? Math.floor(player.distance / 18) % RUN_FRAMES : IDLE
         if (!art.hero) return
         const h = HERO_H
         const w = (h * CELL.w) / CELL.h
@@ -731,7 +1106,12 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         if (hurtFor > 0) ctx.globalAlpha = calm ? 0.65 : Math.sin(time * 34) > 0 ? 0.9 : 0.35
         ctx.translate(player.x, player.y + 3)
         ctx.scale(player.facing, 1)
-        if (!player.grounded) ctx.rotate(Math.max(-0.12, Math.min(0.14, player.vy / 7000)))
+        if (player.rope) {
+            // Hanging from his hands, leaning with the swing
+            ctx.translate(0, -HANG)
+            ctx.rotate(-player.rope.angle * player.facing * 0.7)
+            ctx.translate(0, HANG)
+        } else if (!player.grounded) ctx.rotate(Math.max(-0.12, Math.min(0.14, player.vy / 7000)))
         else if (!moving && !calm) ctx.scale(1, 1 + Math.sin(time * 2.4) * 0.006)
         const low = player.slide > 0 ? 1 : player.ducking ? 0 : null
         if (low !== null && art.moves) {
@@ -759,11 +1139,11 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         const s = H / view
         const vw = W / s
         const jolt = shake > 0 ? Math.sin(shake * 70) * shake * 22 : 0
-        const left = Math.max(0, Math.min(WORLD_END - vw, cam.x - vw / 2))
+        const left = Math.max(0, Math.min(world.end - vw, cam.x - vw / 2))
         const topY = cam.y - view * (portrait() ? 0.6 : 0.7) + jolt
 
         ctx.setTransform(s, 0, 0, s, 0, 0)
-        const pan = left / WORLD_END
+        const pan = left / world.end
         const plate = (key: Sky) => art[key] ?? art.blackout
         cover(plate(sky.from), vw, view, pan)
         if (sky.blend > 0.004) {
@@ -791,23 +1171,27 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
 
         // Middle distance: one plate, mirrored tile by tile so the seams meet
         const mw = 1700
-        const mh = (mw * 521) / 2000
-        const my = view * 0.5 - topY * 0.12
+        const mh = kerala ? (mw * 559) / 2000 : (mw * 521) / 2000
+        const my = kerala ? view * 0.44 - topY * 0.1 : view * 0.5 - topY * 0.12
         const off = left * 0.3
         const mid = middle()
         for (let i = Math.floor(off / mw); mid && i * mw - off < vw; i++) {
             ctx.save()
             ctx.translate(i * mw - off + (i % 2 ? mw : 0), my)
             ctx.scale(i % 2 ? -1 : 1, 1)
-            ctx.drawImage(mid, 0, 0, mw + 1, mh)
+            // In Kerala only the trees and their bank, with the lagoon showing below
+            const keep = kerala ? 0.72 : 1
+            ctx.drawImage(mid, 0, 0, mid.width, mid.height * keep, 0, 0, mw + 1, mh * keep)
             ctx.restore()
         }
         const base = ctx.createLinearGradient(0, my + mh * 0.45, 0, my + mh * 0.95)
         const ground = sky.ground.map(Math.round).join(",")
         base.addColorStop(0, `rgba(${ground},0)`)
         base.addColorStop(1, `rgb(${ground})`)
-        ctx.fillStyle = base
-        ctx.fillRect(0, my + mh * 0.45, vw, view)
+        if (!kerala) {
+            ctx.fillStyle = base
+            ctx.fillRect(0, my + mh * 0.45, vw, view)
+        }
         const fog = ctx.createLinearGradient(0, view * 0.5, 0, view)
         fog.addColorStop(0, "rgba(10,18,32,0)")
         fog.addColorStop(1, `rgba(${20 + power * 60},${26 + power * 22},${40},${0.6 * (1 - sky.sun)})`)
@@ -817,9 +1201,10 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         ctx.translate(-left, -topY)
         const seen = (x: number, w: number, pad = 0) => x + w > left - pad && x < left + vw + pad
 
-        for (const b of buildings) {
+        if (kerala) drawBackwaters(seen)
+        else for (const b of world.platforms) {
             if (!seen(b.x, b.w)) continue
-            const h = b.w * FACADE_RATIO[b.art]
+            const h = b.w * FACADE_RATIO[b.art as BuildingArt]
             const facade = art[b.art]
             if (facade) ctx.drawImage(facade, b.x, b.y, b.w, h)
             else {
@@ -838,7 +1223,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             ctx.fillRect(b.x, b.y, b.w, 2.5)
         }
 
-        cinemas.forEach((c, i) => {
+        if (!kerala) cinemas.forEach((c, i) => {
             if (seen(c.projectorX, SCREEN_W + 220, 600)) drawScreen(i)
         })
 
@@ -846,9 +1231,10 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
             if (seen(d.x, 0, DOOR_W)) drawDoor(i)
         })
 
-        if (seen(phone.x, 0, 300)) drawPhone()
+        if (phone && seen(phone.x, 0, 300)) drawPhone()
 
-        for (const k of skills) {
+        if (kerala) drawPages(seen)
+        else for (const k of world.pickups) {
             if (!art.reel || got.has(k.name) || !seen(k.x, 0, 80)) continue
             const bob = calm ? 0 : Math.sin(time * 2.2 + k.x) * 7
             const halo = ctx.createRadialGradient(k.x, k.y + bob, 6, k.x, k.y + bob, 72)
@@ -864,9 +1250,15 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         }
 
         drawTools()
-        for (const b of fight.bugs) if (seen(b.x, 0, 300)) drawBug(b)
+        if (fight.hydra) drawHydra()
+        for (const b of fight.bugs) {
+            if (!seen(b.x, 0, 300) || b.kind === "head") continue
+            if (b.kind === "fish") drawFish(b)
+            else drawBug(b)
+        }
         drawHero()
         drawPowers()
+        if (kerala) drawWater(left, vw, topY + view)
         drawShots()
 
         ctx.textAlign = "center"
@@ -927,9 +1319,13 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         get maxHits() {
             return fight.maxHits
         },
-        /** Whether Legacy Code still stands */
+        /** Whether the boss still stands */
         get boss() {
-            return !!fight.boss
+            return !!fight.boss || !!fight.hydra
+        },
+        /** A terminal has been fixed: open its gate and let the day move on */
+        solve(index: number) {
+            if (litFor[index] === null) light(index)
         },
         setLevel: fight.set,
         get elapsed() {
@@ -938,7 +1334,7 @@ export function createGame({ canvas, art, calm, level, onEvent, onFrame, ...save
         player,
         /** Position to save: the last safe footing */
         get checkpoint() {
-            return Math.round(player.grounded ? player.x : player.roof.x + 120)
+            return Math.round(player.grounded && player.roof.safe ? player.x : player.safe.x + 120)
         },
         get hour() {
             return run ? run.at(1) : hour

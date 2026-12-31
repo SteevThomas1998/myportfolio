@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useReducedMotion } from "framer-motion"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Lock } from "lucide-react"
@@ -202,6 +203,9 @@ export function TravelMap() {
                     <p className="mt-2 max-w-2xl text-lg leading-snug lg:text-base text-reel-bone/85">
                         <span className="font-semibold text-reel-bone">{stage.loc.place}.</span> {stage.loc.description}
                     </p>
+                    {stage.play && (
+                        <Link href={stage.play} className="pixel-btn pixel-go ml-[3px] mt-4 inline-flex min-h-11 items-center px-5 pb-1 font-pixel text-[13px] uppercase">Play this world</Link>
+                    )}
                 </div>
                 {stage.open ? (
                     stamps.includes(stage.loc.name) && (

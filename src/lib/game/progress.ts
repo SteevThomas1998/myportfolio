@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { MODES, type Level, type Mode } from "./combat"
+import type { WorldId } from "./world"
 
 // Trophies and saved games, kept in this browser only.
 
@@ -13,6 +14,9 @@ export const trophies = {
     "full-stack": { name: "Full stack", how: "Collect every skill reel" },
     "day-for-night": { name: "Day for night", how: "Change the time of day" },
     "location-scout": { name: "Location scout", how: "Visit the travel page" },
+    "conflict-resolved": { name: "Conflict resolved", how: "Beat the Plugin Hydra in Kerala" },
+    "paper-trail": { name: "Paper trail", how: "Find every CV page in Kerala" },
+    "return-to-sender": { name: "Return to sender", how: "Send a shot back by firing just before it lands" },
     "frequent-flyer": { name: "Frequent flyer", how: "Collect every stamp on the travel map" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
     debugger: { name: "Debugger", how: "Clear the bugs from all four cinemas" },
@@ -25,7 +29,26 @@ export const trophies = {
 export type TrophyId = keyof typeof trophies
 export const trophyIds = Object.keys(trophies) as TrophyId[]
 
+/** Where a run through one world has got to */
+export interface RunSave {
+    /** Goals done: screens lit, or terminals fixed */
+    lit: string[]
+    /** Film reels in Manchester, loose CV pages elsewhere */
+    found: string[]
+    cleared: string[]
+    takes: number
+    x: number | null
+    hour: number | null
+    time: number | null
+    runMode: Mode
+    best: Partial<Record<Mode, number>>
+    /** Finished at least once */
+    done: boolean
+}
+
 export interface Progress {
+    /** Runs in worlds other than Manchester, whose own is spread through the fields below */
+    worlds: Partial<Record<WorldId, RunSave>>
     trophies: TrophyId[]
     /** Slugs of lit screens */
     lit: string[]
@@ -56,7 +79,8 @@ const LAYOUT = 2
 
 // The game's first working title. Renaming it would lose everyone's saved game.
 const KEY = "projectionist"
-const EMPTY: Progress = { trophies: [], lit: [], skills: [], stamps: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
+const FRESH: RunSave = { lit: [], found: [], cleared: [], takes: 1, x: null, hour: null, time: 0, runMode: "easy", best: {}, done: false }
+const EMPTY: Progress = { worlds: {}, trophies: [], lit: [], skills: [], stamps: [], takes: 1, x: null, hour: null, sound: false, bugs: true, level: "easy", time: 0, runMode: "easy", best: {}, cleared: [] }
 
 let state: Progress = EMPTY
 let loaded = false
@@ -70,7 +94,18 @@ function load() {
         const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}")
         const list = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [])
         const level = (v: unknown): Level => (v === "normal" || v === "hard" ? v : "easy")
+        const best = (v: Partial<Record<Mode, unknown>> | undefined) =>
+            Object.fromEntries(MODES.flatMap((m) => (Number.isFinite(v?.[m]) ? [[m, v![m] as number]] : []))) as RunSave["best"]
+        const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null)
+        const kerala = saved.worlds?.kerala
         state = {
+            worlds: kerala ? {
+                kerala: {
+                    lit: list(kerala.lit), found: list(kerala.found), cleared: list(kerala.cleared), takes: number(kerala.takes) ?? 1,
+                    x: number(kerala.x), hour: number(kerala.hour), time: number(kerala.time) ?? 0,
+                    runMode: MODES.includes(kerala.runMode) ? kerala.runMode : "easy", best: best(kerala.best), done: kerala.done === true,
+                },
+            } : {},
             trophies: list(saved.trophies).filter((id): id is TrophyId => id in trophies),
             lit: list(saved.lit),
             skills: list(saved.skills),
@@ -83,7 +118,7 @@ function load() {
             level: level(saved.level),
             time: Number.isFinite(saved.time) ? saved.time : list(saved.lit).length ? null : 0,
             runMode: MODES.includes(saved.runMode) ? saved.runMode : saved.bugs === false ? "off" : level(saved.level),
-            best: Object.fromEntries(MODES.flatMap((m) => (Number.isFinite(saved.best?.[m]) ? [[m, saved.best[m]]] : []))),
+            best: best(saved.best),
             cleared: list(saved.cleared),
         }
     } catch {
@@ -120,6 +155,18 @@ export function onUnlock(listener: (id: TrophyId) => void) {
 
 /** The setting being played: how tough the bugs are, or "off" */
 export const modeOf = (p: Progress): Mode => (p.bugs ? p.level : "off")
+
+/** A world's run, in the same shape whichever world it is */
+export function runOf(p: Progress, world: WorldId): RunSave {
+    if (world !== "manchester") return p.worlds[world] ?? FRESH
+    const { lit, skills: found, cleared, takes, x, hour, time, runMode, best } = p
+    return { lit, found, cleared, takes, x, hour, time, runMode, best, done: Object.keys(best).length > 0 }
+}
+export function saveRun(world: WorldId, patch: Partial<RunSave>) {
+    if (world !== "manchester") return setProgress({ worlds: { ...state.worlds, [world]: { ...runOf(getProgress(), world), ...patch } } })
+    const { lit, found, cleared, takes, x, hour, time, runMode, best } = { ...runOf(getProgress(), world), ...patch }
+    setProgress({ lit, skills: found, cleared, takes, x, hour, time, runMode, best })
+}
 
 const subscribe = (l: () => void) => {
     listeners.add(l)

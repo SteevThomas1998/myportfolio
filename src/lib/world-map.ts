@@ -21,24 +21,26 @@ export interface Stage {
     /** Nudges the picture aside where two stages are close, in shares of its own width */
     shift: number
     open: boolean
+    /** Where to play the game's world for this place, if it has one */
+    play?: string
 }
 
-const SETUP: { name: string; art: number; shift?: number }[] = [
+const SETUP: { name: string; art: number; shift?: number; play?: string }[] = [
     { name: "Ireland", art: 2, shift: -0.42 },
-    { name: "United Kingdom", art: 0, shift: 0.42 },
+    { name: "United Kingdom", art: 0, shift: 0.42, play: "/" },
     { name: "Turkey", art: 4 },
-    { name: "India", art: 1 },
+    { name: "India", art: 1, play: "/?world=kerala" },
     { name: "Thailand", art: 3 },
     { name: "Spain", art: 6 },
     { name: "Morocco", art: 7 },
     { name: "United Arab Emirates", art: 5 },
 ]
 
-export const stages: Stage[] = SETUP.flatMap(({ name, art, shift = 0 }, i) => {
+export const stages: Stage[] = SETUP.flatMap(({ name, art, shift = 0, play }, i) => {
     const loc = locations.find((l) => l.name === name)
     if (!loc) return []
     const [lon, lat] = loc.pins[0].coords
-    return [{ loc, n: i + 1, x: (lon - WEST) / (EAST - WEST), y: 1 - mercator(lat) / TALL, art, shift, open: loc.status === "visited" }]
+    return [{ loc, n: i + 1, x: (lon - WEST) / (EAST - WEST), y: 1 - mercator(lat) / TALL, art, shift, open: loc.status === "visited", play }]
 })
 
 export const at = (name: string) => stages.findIndex((s) => s.loc.name === name)
