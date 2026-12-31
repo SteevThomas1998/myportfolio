@@ -1,9 +1,12 @@
 // Bugs and light. The bugs fire first, but with a tell, and never two at once
 // from the same roof. His beam finds the nearest bug in front. The last cinema
-// belongs to Legacy Code, and moths come out at night.
+// belongs to Legacy Code, and moths come out at night. Firing just as a shot
+// arrives sends it back.
 
-import { BOSS, cinemas, guards, moths, type BugKind } from "./level"
+import { createHydra, cut, stepHydra, type Hydra } from "./hydra"
+import type { BugKind } from "./level"
 import { heightOf, type Player } from "./physics"
+import { waterAt, type World } from "./world"
 
 export type Level = "easy" | "normal" | "hard"
 /** "off" leaves the bugs out altogether */
@@ -15,6 +18,8 @@ interface Rules {
     hits: number
     hp: number
     bossHp: number
+    /** For each of the Hydra's heads */
+    headHp: number
     /** Seconds a bug glows before it fires */
     charge: number
     /** Shot speed, and the wait between shots */
@@ -24,9 +29,9 @@ interface Rules {
     burns: boolean
 }
 export const RULES: Record<Level, Rules> = {
-    easy: { hits: 5, hp: 3, bossHp: 60, charge: 0.7, speed: 0.9, rest: 1, burns: true },
-    normal: { hits: 3, hp: 5, bossHp: 120, charge: 0.5, speed: 1.15, rest: 0.7, burns: false },
-    hard: { hits: 3, hp: 7, bossHp: 150, charge: 0.42, speed: 1.4, rest: 0.5, burns: false },
+    easy: { hits: 5, hp: 3, bossHp: 60, headHp: 6, charge: 0.7, speed: 0.9, rest: 1, burns: true },
+    normal: { hits: 3, hp: 5, bossHp: 120, headHp: 9, charge: 0.5, speed: 1.15, rest: 0.7, burns: false },
+    hard: { hits: 3, hp: 7, bossHp: 150, headHp: 12, charge: 0.42, speed: 1.4, rest: 0.5, burns: false },
 }
 
 /** They see further than his beam reaches, so they get the first shot */
@@ -36,15 +41,18 @@ const BEAM = 1100
 const REACH = 700
 /** Seconds he can't be hit again after a hit or a retake */
 const GRACE = 1.5
+/** Firing this soon before a shot lands parries it, from this close */
+const PARRY = 0.17
+const PARRY_REACH = 130
 /** How long the timed power-ups last */
 export const POWER_TIME = { beam: 12, air: 15 }
 export type Power = "shield" | "beam" | "air"
 
 export interface Bug {
-    kind: BugKind | "moth" | "boss"
+    kind: BugKind | "moth" | "boss" | "fish" | "head"
     name: string
-    /** The cinema it guards, or -1 */
-    cinema: number
+    /** The goal it guards, or -1 */
+    goal: number
     home: number
     roofY: number
     x: number
@@ -92,34 +100,42 @@ export interface Shot {
 }
 
 export type CombatEvent =
-    | { type: "beam" | "static" | "hit" | "down" | "roar" | "shielded" }
+    | { type: "beam" | "static" | "hit" | "down" | "roar" | "shielded" | "parry" | "slam" | "splash" }
+    /** A head was cut: the wrong one, or the one that ends a stage */
+    | { type: "grew" | "stage"; bug: Bug }
     | { type: "fixed"; bug: Bug }
     | { type: "cleared"; index: number }
 
 const between = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
-export function createCombat(start: Level | null, lit: (index: number) => boolean) {
+export function createCombat(start: Level | null, world: World, random: () => number = Math.random) {
+    const legacy = world.boss.kind === "legacy" ? world.boss : null
+    const lit = (index: number) => !!world.goals[index]?.done
     let rules = RULES[start ?? "normal"]
     const fixedMoths = new Set<string>()
 
-    const hatch = (kind: Bug["kind"], name: string, cinema: number, home: number, roofY: number): Bug => {
-        const hp = kind === "boss" ? rules.bossHp : rules.hp
+    const hatch = (kind: Bug["kind"], name: string, goal: number, home: number, roofY: number): Bug => {
+        const hp = kind === "boss" ? rules.bossHp : kind === "head" ? rules.headHp : kind === "fish" ? 1 : rules.hp
         return {
-            kind, name, cinema, home, roofY, x: home, y: roofY - (kind === "flyer" || kind === "moth" ? 215 : 0),
+            kind, name, goal, home, roofY, x: home, y: roofY - (kind === "flyer" || kind === "moth" ? 215 : 0),
             dir: -1, hp, maxHp: hp, charge: 0, cool: 0.05, hurt: 0, age: (home % 7) * 1.3, awake: false,
         }
     }
-    const guard = (g: (typeof guards)[number]) => hatch(g.kind, g.name, g.cinema, cinemas[g.cinema].roof.x + g.at, cinemas[g.cinema].roof.y)
+    const guard = (g: World["guards"][number]) => hatch(g.kind, g.name, g.goal, g.x, g.y)
 
     const fight = {
         level: start,
         bugs: [] as Bug[],
         boss: null as Boss | null,
+        hydra: null as Hydra | null,
         shots: [] as Shot[],
         hits: rules.hits,
         maxHits: rules.hits,
         grace: GRACE,
         cool: 0,
+        /** Seconds left in which a shot can be sent back */
+        parry: 0,
+        held: false,
         power: { shield: false, beam: 0, air: 0 },
         /** How far bugs see. Less on narrow screens, so nothing fires from out of view */
         sight: SIGHT,
@@ -131,14 +147,20 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
             fight.shots = []
             fight.hits = fight.maxHits = rules.hits
             fight.boss = null
-            fight.bugs = level ? guards.filter((g) => g.cinema !== BOSS.cinema && !lit(g.cinema)).map(guard) : []
-            if (!level || lit(BOSS.cinema)) return
-            const { roof } = cinemas[BOSS.cinema]
-            const bug = hatch("boss", BOSS.name, BOSS.cinema, roof.x + BOSS.at, roof.y)
+            fight.hydra = null
+            fight.bugs = level ? world.guards.filter((g) => g.goal !== legacy?.goal && !lit(g.goal)).map(guard) : []
+            if (!level) return
+            for (const f of world.fish) fight.bugs.push({ ...hatch("fish", "memory leak", -1, f.x, 0), age: f.from, cool: f.every })
+            if (!legacy) {
+                fight.hydra = createHydra(world.boss.x, world.boss.y)
+                return
+            }
+            if (lit(legacy.goal)) return
+            const bug = hatch("boss", legacy.name, legacy.goal, legacy.x, legacy.y)
             fight.boss = { bug, mode: "asleep", t: 0, lanes: [], round: 0, waves: 0 }
             fight.bugs.push(bug)
         },
-        guarding: (index: number) => fight.bugs.filter((b) => b.cinema === index).length,
+        guarding: (index: number) => fight.bugs.filter((b) => b.goal === index).length,
         give(power: Power) {
             if (power === "shield") fight.power.shield = true
             else fight.power[power] = POWER_TIME[power]
@@ -150,13 +172,18 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
             fight.shots = []
             fight.power = { shield: false, beam: 0, air: 0 }
             for (const b of fight.bugs) Object.assign(b, { charge: 0, cool: 1.1 })
+            if (fight.hydra) {
+                // It keeps the stage it had reached, with a fresh set of heads
+                fight.bugs = fight.bugs.filter((b) => b.kind !== "head")
+                Object.assign(fight.hydra, { heads: [], coming: [], awake: false })
+            }
             if (!fight.boss) return
             const { bug } = fight.boss
             const third = bug.maxHp / 3
             bug.hp = Math.min(bug.maxHp, Math.ceil(bug.hp / third) * third)
             bug.x = bug.home
             fight.boss.mode = "asleep"
-            fight.bugs = fight.bugs.filter((b) => b === bug || b.cinema !== BOSS.cinema)
+            fight.bugs = fight.bugs.filter((b) => b === bug || b.goal !== bug.goal)
         },
 
         /** `dark` runs from 0 by day to 1 at night */
@@ -166,9 +193,12 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
             fight.power.beam = Math.max(0, fight.power.beam - dt)
             fight.power.air = Math.max(0, fight.power.air - dt)
             p.air = fight.power.air > 0 ? 1 : 0
+            // Only a fresh press parries, so holding fire doesn't
+            fight.parry = firing && !fight.held ? PARRY : Math.max(0, fight.parry - dt)
+            fight.held = firing
 
             if (fight.level && dark > 0.6) {
-                for (const m of moths) {
+                for (const m of world.moths) {
                     if (!fixedMoths.has(m.name) && !fight.bugs.some((b) => b.name === m.name)) fight.bugs.push({ ...hatch("moth", m.name, -1, m.x, m.y), age: 0 })
                 }
             } else if (dark < 0.3) fight.bugs = fight.bugs.filter((b) => b.kind !== "moth")
@@ -177,7 +207,19 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
             for (const b of fight.bugs) {
                 b.age += dt
                 b.hurt = Math.max(0, b.hurt - dt)
-                if (b.kind === "boss") continue
+                if (b.kind === "boss" || b.kind === "head") continue
+                if (b.kind === "fish") {
+                    // Up out of the water and back, then a wait
+                    const t = (b.age % b.cool) / 1.25
+                    const surface = waterAt(world)
+                    const under = b.y > surface
+                    b.y = t < 1 ? surface + 60 - Math.sin(t * Math.PI) * 400 : surface + 200
+                    b.dir = t < 0.5 ? -1 : 1
+                    b.awake = Math.abs(p.x - b.x) < 900 && b.y < surface
+                    if (under && b.awake && Math.abs(p.x - b.x) < 700) emit({ type: "splash" })
+                    if (Math.abs(b.x - p.x) < 52 && Math.abs(b.y - (p.y - heightOf(p) / 2)) < heightOf(p) / 2 + 26 && fight.grace === 0) hurt(p, p.x < b.x ? -1 : 1, emit)
+                    continue
+                }
                 const flies = b.kind !== "crawler"
                 const dx = p.x - b.x
                 b.awake = Math.abs(dx) < fight.sight && Math.abs(p.y - b.roofY) < 340
@@ -201,8 +243,8 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
                 } else if (b.awake) {
                     b.dir = dx < 0 ? -1 : 1
                     b.cool -= dt
-                    const bossBusy = b.cinema === BOSS.cinema && (fight.boss?.mode === "tell" || fight.boss?.mode === "attack")
-                    const busy = bossBusy || fight.bugs.some((o) => o !== b && o.cinema === b.cinema && o.charge > 0)
+                    const bossBusy = b.goal === legacy?.goal && (fight.boss?.mode === "tell" || fight.boss?.mode === "attack")
+                    const busy = bossBusy || fight.bugs.some((o) => o !== b && o.goal === b.goal && o.charge > 0)
                     if (b.cool <= 0 && !busy) b.charge = dt
                 } else if (!flies) {
                     b.x += b.dir * 55 * dt
@@ -210,17 +252,36 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
                 }
             }
             if (fight.boss) stepBoss(fight.boss, dt, p, emit)
+            if (fight.hydra) {
+                const { hydra } = fight
+                stepHydra(hydra, dt, p, {
+                    speed: rules.speed, rest: rules.rest, charge: rules.charge, random, emit,
+                    hatch: (name, x, y) => {
+                        const bug = { ...hatch("head", name, -1, x, hydra.roofY), x, y, age: 0 }
+                        fight.bugs.push(bug)
+                        return bug
+                    },
+                    shoot: (x, y, vx) => fight.shots.push({ x, y, vx, vy: 0, life: 3, from: "bug", damage: 1, heavy: true }),
+                })
+                for (const { bug, mode, grown } of hydra.heads) {
+                    if (grown < 1 || (mode !== "bite" && p.x < bug.x - 90)) continue
+                    if (Math.abs(bug.x - p.x) < 84 && Math.abs(bug.y - (p.y - heightOf(p) / 2)) < heightOf(p) / 2 + 48 && fight.grace === 0) hurt(p, -1, emit)
+                }
+            }
 
             if (firing && fight.cool === 0) {
                 const reach = Math.min(REACH, fight.sight - 70)
                 fight.cool = FIRE_GAP
                 const from = { x: p.x + p.facing * 40, y: p.y - (heightOf(p) < 150 ? 48 : 100) }
                 let to: { x: number; y: number } | null = null
+                let best = Infinity
                 for (const b of fight.bugs) {
                     const at = heart(b)
                     const ahead = (at.x - p.x) * p.facing
-                    if (ahead < -10 || ahead > reach || Math.abs(b.y - p.y) > 380) continue
-                    if (!to || ahead < (to.x - p.x) * p.facing) to = at
+                    if (ahead < -10 || ahead > reach || Math.abs(b.y - p.y) > (b.kind === "head" ? 620 : 380) || (b.kind === "fish" && !b.awake)) continue
+                    // The Hydra's heads are picked by height: jump for the high ones, duck for the low
+                    const score = b.kind === "head" ? Math.abs(at.y - from.y) : ahead
+                    if (score < best) [to, best] = [at, score]
                 }
                 const aim = to ? Math.atan2(to.y - from.y, to.x - from.x) : p.facing === 1 ? 0 : Math.PI
                 for (const spread of fight.power.beam > 0 ? [0, -0.15, 0.15] : [0]) {
@@ -237,12 +298,20 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
                 s.x += s.vx * dt
                 s.y += s.vy * dt
                 s.life -= dt
+                if (s.from === "bug" && fight.parry > 0 && (s.x - p.x) * p.facing > -20 && Math.abs(s.x - p.x) < PARRY_REACH && s.y > p.y - 175 && s.y < p.y + 10) {
+                    // Straight back to the nearest bug, and four times as strong as his own beam
+                    const to = fight.bugs.filter((b) => b.awake).map(heart).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]
+                    const aim = to ? Math.atan2(to.y - s.y, to.x - s.x) : p.facing === 1 ? 0 : Math.PI
+                    Object.assign(s, { from: "hero", vx: Math.cos(aim) * 1000, vy: Math.sin(aim) * 1000, life: 1.2, damage: 4, heavy: false })
+                    fight.parry = 0
+                    emit({ type: "parry" })
+                }
                 if (s.from === "hero") {
                     // Light burns static out of the air
                     const static_ = fight.shots.find((o) => o.from === "bug" && !o.heavy && o.life > 0 && near(s, o.x, o.y, 46))
                     if (static_) static_.life = 0
                     const b = fight.bugs.find((o) =>
-                        o.kind === "boss" ? Math.abs(s.x - o.x) < 205 && s.y > o.roofY - 300 && s.y < o.roofY : near(s, o.x, heart(o).y, 58)
+                        o.kind === "boss" ? Math.abs(s.x - o.x) < 205 && s.y > o.roofY - 300 && s.y < o.roofY : (o.kind !== "fish" || o.awake) && near(s, o.x, heart(o).y, o.kind === "head" ? 74 : 58)
                     )
                     if (!b) continue
                     s.life = 0
@@ -310,7 +379,15 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
     }
 
     function fix(b: Bug, emit: (e: CombatEvent) => void) {
-        const gone = b.kind === "boss" ? fight.bugs.filter((o) => o.cinema === b.cinema) : [b]
+        if (b.kind === "head" && fight.hydra) {
+            const outcome = cut(fight.hydra, b, { random })
+            fight.bugs = outcome === "grew" ? fight.bugs.filter((o) => o !== b) : fight.bugs.filter((o) => o.kind !== "head")
+            if (outcome !== "beaten") return emit({ type: outcome, bug: b })
+            fight.hydra = null
+            fight.shots = fight.shots.filter((s) => s.from === "hero")
+            return emit({ type: "fixed", bug: { ...b, kind: "boss", name: world.boss.name } })
+        }
+        const gone = b.kind === "boss" ? fight.bugs.filter((o) => o.goal === b.goal) : [b]
         if (b.kind === "boss") {
             fight.boss = null
             fight.shots = fight.shots.filter((s) => s.from === "hero")
@@ -318,7 +395,7 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
         if (b.kind === "moth") fixedMoths.add(b.name)
         fight.bugs = fight.bugs.filter((o) => !gone.includes(o))
         for (const bug of gone) emit({ type: "fixed", bug })
-        if (b.cinema >= 0 && !fight.guarding(b.cinema)) emit({ type: "cleared", index: b.cinema })
+        if (b.goal >= 0 && !fight.guarding(b.goal)) emit({ type: "cleared", index: b.goal })
     }
 
     /** Legacy Code calls for help as it weakens */
@@ -327,7 +404,7 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
         if (!boss) return
         const lost = Math.floor((1 - boss.bug.hp / boss.bug.maxHp) * 3)
         if (lost <= boss.waves || boss.waves >= (fight.level === "easy" ? 1 : 2)) return
-        const helpers = guards.filter((g) => g.cinema === BOSS.cinema)
+        const helpers = world.guards.filter((g) => g.goal === legacy?.goal)
         const wave = boss.waves++ === 0 ? helpers.slice(0, 1) : helpers.slice(1)
         fight.bugs.push(...wave.map((g) => ({ ...guard(g), age: 0, cool: 1.2 })))
     }
@@ -341,6 +418,8 @@ export function createCombat(start: Level | null, lit: (index: number) => boolea
         fight.hits--
         fight.grace = GRACE
         p.slide = 0
+        p.rope = null
+        p.ropeRest = 0.6
         p.vx = push * 380
         p.vy = -420
         p.grounded = false

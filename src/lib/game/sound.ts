@@ -68,6 +68,13 @@ export function createSound() {
             tone(95, 42, 1, 0.2, "sawtooth")
             tone(140, 55, 0.9, 0.12, "square", 0.08)
         },
+        catch: () => tone(300, 210, 0.14, 0.07, "triangle"),
+        parry: () => [1047, 1568].forEach((f, i) => tone(f, f * 1.1, 0.12, 0.07, "square", i * 0.05)),
+        slam: () => tone(90, 38, 0.35, 0.22, "square"),
+        splash: () => tone(520, 160, 0.16, 0.025, "sawtooth"),
+        grew: () => [220, 165].forEach((f, i) => tone(f, f * 0.8, 0.28, 0.09, "sawtooth", i * 0.14)),
+        solved: () => [392, 523, 659, 784].forEach((f, i) => tone(f, f, 0.3, 0.06, "triangle", i * 0.09)),
+        wrong: () => tone(196, 120, 0.3, 0.08, "square"),
         tool: () => [523, 784, 1047].forEach((f, i) => tone(f, f, 0.14, 0.06, "square", i * 0.07)),
         shielded: () => tone(880, 440, 0.25, 0.08, "triangle"),
         door: () => {

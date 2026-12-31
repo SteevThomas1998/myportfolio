@@ -14,7 +14,9 @@ export const STEPS = [
     "Bugs guard each cinema, and they shoot first. Jump the low shots, duck the high ones, or slide under both. Three hits with your light beam fix a bug on Easy, more on the harder settings.",
     "The last roof belongs to Legacy Code. It glows low or high just before each shot. Dodge the lot and it wears itself out, and that's when your beam hurts it most.",
     "Pick up tools on the way: TypeScript stops the next hit, AWS gives you a double jump, and React fires three beams at once. Moths come out at night.",
+    "Fire just before a shot reaches you and it flies back, four times as strong. Holding fire won't do it.",
     "Once the bugs are gone, use the projector to light the screen and read the project's story. Every screen you light moves the day on: night, sunrise, midday, dusk.",
+    "Kerala and Kochi is a second world: cross the houseboats, mind the tide, and catch a rope by jumping at it. Fix the bug on each terminal to open its gate, and collect the pages of Steev's CV. Only one of the Plugin Hydra's heads is the real conflict, and its eye flickers amber.",
     "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
     "Fall or run out of lights and it's another take, from the same roof.",
 ]
