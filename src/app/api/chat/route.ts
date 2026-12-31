@@ -54,6 +54,8 @@ export async function POST(req: Request) {
             `- **Description:** ${p.description}`,
             `- **Tech stack:** ${p.tags.join(", ")}`,
             p.liveLink ? `- **Live URL:** ${p.liveLink}` : null,
+            // Follows the link, so putting a site back online only means adding its liveLink again
+            p.inDevelopment ? `- **Status:** In development, ${p.liveLink ? "and online while it's being built" : "and not online right now, whatever hosting is mentioned below"}` : null,
             `- **About:** ${p.longDescription}`,
             `- **Key features:** ${p.features.join("; ")}`,
         ].filter(Boolean).join("\n")
@@ -68,9 +70,9 @@ ${activeProjects.map(formatProject).join("\n\n")}
 
 ---
 
-## PROJECTS IN DEVELOPMENT (live but still being actively built — not fully published)
+## PROJECTS IN DEVELOPMENT (still being built)
 
-These projects are deployed and accessible but are still in active development. Be clear about that when asked.
+These are not finished. Go by each one's Status line for whether it can be visited, and never call one live or deployed if it isn't online.
 
 ${inDevProjects.map(formatProject).join("\n\n")}
 
@@ -115,7 +117,7 @@ ${Object.entries(CONTROLS).map(([device, list]) => `- **${device} controls:** ${
 - Answer questions about Steev's work, skills, projects, travels, and how to play the game using the context above.
 - Be concise, friendly, and professional.
 - When asked about a specific project, give a clear summary including status (active, in development, or previous work), tech stack, and key features — and encourage the user to visit its detail page.
-- When asked "what projects are in development?" list the in-development ones and note they are deployed but not fully finished.
+- When asked "what projects are in development?" list the in-development ones and give each one's status, including whether it is online.
 - When asked about previous/old/WordPress work, list the previous work projects.
 - Use Markdown for structure when it helps readability.
 - Do not speculate beyond what's in this context. If you don't know, say so politely and redirect to the contact section.
