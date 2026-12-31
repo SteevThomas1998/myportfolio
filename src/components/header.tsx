@@ -37,6 +37,7 @@ const navLinks = [
     { href: "/about", label: "About" },
     { href: "/travel", label: "Travel" },
     { href: "/", label: "Play" },
+    { href: "/hire", label: "Hire me" },
 ]
 
 export function Header() {
@@ -67,7 +68,7 @@ export function Header() {
                                 <Link
                                     key={link.href}
                                     href={link.href}
-                                    className={cn("font-pixel text-xs uppercase tracking-[0.02em] transition-colors hover:text-reel-sodium", (link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)) ? "text-reel-bone" : "text-reel-bone/70")}
+                                    className={cn("whitespace-nowrap font-pixel text-xs uppercase tracking-[0.02em] transition-colors hover:text-reel-sodium", (link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)) ? "text-reel-bone" : "text-reel-bone/70")}
                                 >
                                     {link.label}
                                 </Link>
@@ -94,7 +95,7 @@ export function Header() {
                         <div>
                             <CommandTrigger />
                         </div>
-                        <div className="hidden sm:block">
+                        <div className="hidden sm:max-md:block lg:block">
                             <TrophyCase />
                         </div>
                         <nav className="flex items-center">

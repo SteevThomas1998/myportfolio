@@ -77,6 +77,10 @@ export function CommandPalette() {
                             <User className="mr-2 h-4 w-4" />
                             About
                         </CommandItem>
+                        <CommandItem value="hire me hiring recruiter job role availability" onSelect={() => run(() => router.push("/hire"))}>
+                            <Briefcase className="mr-2 h-4 w-4" />
+                            Hire me
+                        </CommandItem>
                         <CommandItem onSelect={() => run(() => router.push("/blog"))}>
                             <BookOpen className="mr-2 h-4 w-4" />
                             Blog

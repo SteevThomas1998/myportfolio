@@ -90,7 +90,7 @@ ${previousProjects.map(formatProject).join("\n\n")}
 - Specialises in Full Stack Development: React, Next.js, Node.js, TypeScript, Tailwind CSS.
 - Also experienced with WordPress, Elementor, Shopify (Liquid), and cloud infrastructure (Railway, Vercel, Plesk).
 - Passionate about clean UI, scalable architecture, and real-world problem solving.
-- Open to new opportunities and freelance work.
+- Open to new opportunities and freelance work. Anyone hiring can read the one-minute summary at /hire.
 - Based in Manchester, UK.
 - Contact: use the contact section on the website.
 
