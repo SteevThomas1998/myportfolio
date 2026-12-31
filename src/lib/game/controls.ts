@@ -17,6 +17,8 @@ export const STEPS = [
     "Fire just before a shot reaches you and it flies back, four times as strong. Holding fire won't do it.",
     "Once the bugs are gone, use the projector to light the screen and read the project's story. Every screen you light moves the day on: night, sunrise, midday, dusk.",
     "Kerala and Kochi is a second world: cross the houseboats, mind the tide, and catch a rope by jumping at it. Fix the bug on each terminal to open its gate, and collect the pages of Steev's CV. Only one of the Plugin Hydra's heads is the real conflict, and its eye flickers amber.",
+    "The departures board past the phone box leads on to the next world, and there's one at the end of each. The Worlds button goes straight to any of them.",
+    "Istanbul is the third: awnings throw you up, old tiles drop away, and you slide down a cable by jumping at it. Hold right on it to go faster. The Two-Faced API can only be hurt while its eyes are orange, whatever its sign says.",
     "Collect the film reels for Steev's skills. Doors lead to the other pages, and the phone box to his contact form.",
     "Fall or run out of lights and it's another take, from the same roof.",
 ]

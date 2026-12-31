@@ -69,6 +69,8 @@ export function createSound() {
             tone(140, 55, 0.9, 0.12, "square", 0.08)
         },
         catch: () => tone(300, 210, 0.14, 0.07, "triangle"),
+        bounce: () => tone(170, 620, 0.22, 0.09, "triangle"),
+        turn: () => tone(330, 494, 0.3, 0.05, "square"),
         parry: () => [1047, 1568].forEach((f, i) => tone(f, f * 1.1, 0.12, 0.07, "square", i * 0.05)),
         slam: () => tone(90, 38, 0.35, 0.22, "square"),
         splash: () => tone(520, 160, 0.16, 0.025, "sawtooth"),

@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils"
 
 interface Props {
     id: string
+    /** What the way back to the game is called */
+    back: string
     solved: boolean
     /** Loose pages found so far */
     found: string[]
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** A terminal: one small bug to fix, then the chapter of the CV it was holding */
-export function Terminal({ id, solved, found, button, primary, onSolve, onWrong }: Props) {
+export function Terminal({ id, back, solved, found, button, primary, onSolve, onWrong }: Props) {
     const [picked, setPicked] = useState<number | null>(null)
     const [misses, setMisses] = useState(0)
     const puzzle = puzzles[id]
@@ -46,7 +48,7 @@ export function Terminal({ id, solved, found, button, primary, onSolve, onWrong 
                         </ul>
                     )}
                 </div>
-                <Dialog.Close className={cn(button, primary, "mt-7")}>{picked === null ? "Back to the water" : "Through the gate"}</Dialog.Close>
+                <Dialog.Close className={cn(button, primary, "mt-7")}>{picked === null ? back : "Through the gate"}</Dialog.Close>
             </>
         )
     }

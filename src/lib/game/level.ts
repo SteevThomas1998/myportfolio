@@ -28,6 +28,8 @@ const row: { art: BuildingArt; y: number; gap: number }[] = [
     { art: "warehouse", y: 510, gap: 200 },
     { art: "narrow", y: 600, gap: 220 },
     { art: "mill", y: 560, gap: 200 },
+    // Past the phone box, the way on to the next world
+    { art: "narrow", y: 600, gap: 170 },
 ]
 
 export const buildings: Building[] = []
@@ -71,6 +73,9 @@ export const START_X = 230
 /** The phone box on the last roof, which leads to the contact form */
 export const PHONE_H = 250
 export const phone = { x: buildings[8].x + 1530, y: buildings[8].y }
+
+/** The departures board on the roof after it */
+export const exit = { x: buildings[9].x + 430, y: buildings[9].y }
 
 /** Bugs guard each cinema. `at` is how far along the roof they keep watch. */
 export type BugKind = "crawler" | "flyer"

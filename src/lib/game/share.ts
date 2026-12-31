@@ -1,5 +1,6 @@
 import type { Mode } from "./combat"
 import { GAME_NAME } from "./controls"
+import { PLACES } from "./places"
 import type { WorldId } from "./world"
 
 export interface Run {
@@ -16,10 +17,9 @@ export interface Run {
 export const MODE_NAMES: Record<Mode, string> = { off: "Explore", easy: "Easy", normal: "Normal", hard: "Hard" }
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, "0")}`
 
-const DID: Record<WorldId, string> = { manchester: "I lit up Manchester", kerala: "I beat the Plugin Hydra in Kerala" }
 const SITE = "https://steevthomas.com"
 export const caption = (run: Run) =>
-    `${DID[run.world]}${run.time === null ? "" : ` in ${clock(run.time)}`}${run.mode === "off" ? "" : ` on ${MODE_NAMES[run.mode]}`} in ${GAME_NAME}, the portfolio you can play by Steev Thomas. Can you beat it? ${SITE}`
+    `${PLACES[run.world].did}${run.time === null ? "" : ` in ${clock(run.time)}`}${run.mode === "off" ? "" : ` on ${MODE_NAMES[run.mode]}`} in ${GAME_NAME}, the portfolio you can play by Steev Thomas. Can you beat it? ${SITE}`
 export const linkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(SITE)}`
 
 const picture = (src: string) =>
@@ -34,9 +34,10 @@ const picture = (src: string) =>
 export async function drawCard(run: Run): Promise<Blob> {
     const face = (name: string) => getComputedStyle(document.body).getPropertyValue(name) || "sans-serif"
     const sign = face("--font-display")
-    const kerala = run.world === "kerala"
+    const place = PLACES[run.world]
+    const abroad = run.world !== "manchester"
     const pixel = face("--font-pixel")
-    const [city, roof, hero] = await Promise.all([...(kerala ? ["/cinema/kerala/dusk.webp", "/cinema/kerala/bank.webp"] : ["/cinema/hero-plate.webp", "/cinema/game/mill.webp"]), "/cinema/game/projectionist.webp"].map(picture))
+    const [city, roof, hero] = await Promise.all([abroad ? place.sky : place.ending, place.roof, "/cinema/game/projectionist.webp"].map(picture))
     const canvas = document.createElement("canvas")
     canvas.width = 1200
     canvas.height = 630
@@ -47,7 +48,7 @@ export async function drawCard(run: Run): Promise<Blob> {
     shade.addColorStop(1, "rgba(7,8,12,0)")
     c.fillStyle = shade
     c.fillRect(0, 0, 1200, 630)
-    c.drawImage(roof, 0, kerala ? 524 : 540, 1200, kerala ? 525 : 555)
+    c.drawImage(roof, 0, run.world === "kerala" ? 524 : 540, 1200, (1200 * roof.naturalHeight) / roof.naturalWidth)
     c.fillStyle = "rgba(5,8,16,0.35)"
     c.fillRect(0, 540, 1200, 90)
     // Mid-run, from the sprite sheet
@@ -68,9 +69,9 @@ export async function drawCard(run: Run): Promise<Blob> {
     }
     c.textBaseline = "alphabetic"
     title(GAME_NAME.toUpperCase(), 64, 130, 74, "#efe7da")
-    label(DID[run.world], 68, 196, kerala ? 24 : 28)
-    title(run.time === null ? kerala ? "BEATEN" : "ALL LIT" : clock(run.time), 60, 350, 168, "#ffb070")
-    const facts = [MODE_NAMES[run.mode], `Take ${run.takes}`, `${run.skills}/${run.allSkills} ${kerala ? "CV pages" : "skills"}`]
+    label(place.did, 68, 196, abroad ? 24 : 28)
+    title(run.time === null ? abroad ? "BEATEN" : "ALL LIT" : clock(run.time), 60, 350, 168, "#ffb070")
+    const facts = [MODE_NAMES[run.mode], `Take ${run.takes}`, `${run.skills}/${run.allSkills} ${abroad ? "pages" : "skills"}`]
     c.font = `24px ${pixel}`
     let x = 68
     for (const fact of facts) {

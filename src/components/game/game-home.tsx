@@ -9,15 +9,16 @@ import { useReducedMotion } from "framer-motion"
 import { useTheme } from "next-themes"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Sun, Volume2, VolumeX, X } from "lucide-react"
 import { Key } from "@/components/game/key"
-import { allPages, CvPages } from "@/components/game/cv-pages"
+import { CvPages } from "@/components/game/cv-pages"
 import { ShareRun } from "@/components/game/share-run"
 import { Terminal } from "@/components/game/terminal"
 import { WorldPicker } from "@/components/game/world-picker"
 import { MODES } from "@/lib/game/combat"
 import { clock, MODE_NAMES, type Run } from "@/lib/game/share"
 import { createGame, loadArt, type Art, type Game, type GameEvent, type Spot } from "@/lib/game/engine"
-import { chapters } from "@/lib/game/cv"
+import { chaptersOf, pageCount } from "@/lib/game/cv"
 import { BOSS, buildings, cinemas, doors, skills, START_X } from "@/lib/game/level"
+import { PLACES } from "@/lib/game/places"
 import type { WorldId } from "@/lib/game/world"
 import { isWorld, makeWorld } from "@/lib/game/worlds"
 import { GAME_NAME, HOW_TO_PLAY, PAUSE_GAME } from "@/lib/game/controls"
@@ -48,6 +49,13 @@ const primary = "pixel-go hover:text-reel-ink focus-visible:text-reel-ink"
 
 /** The guide lives in the assistant panel (components/chat-bot.tsx) */
 const howToPlay = () => window.dispatchEvent(new Event(HOW_TO_PLAY))
+
+/** Trophies for beating a world's boss, and for finding its every page */
+const BEATEN = { manchester: "refactored", kerala: "conflict-resolved", istanbul: "straight-answer" } as const
+const ALL_PAGES = { manchester: "full-stack", kerala: "paper-trail", istanbul: "fully-certified" } as const
+
+/** What each goal in a world is saved as */
+const goalIds = (world: WorldId) => (world === "manchester" ? cinemas.map((c) => c.reel.slug) : chaptersOf(world).map(([id]) => id))
 
 /** Scroll to a part of the page below the game */
 const show = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
@@ -89,7 +97,10 @@ export function GameHome() {
     const progress = useProgress()
     const calm = !!useReducedMotion()
     const savedFurtherOn = progress.x !== null && progress.x > buildings[0].w
-    const kerala = worldId === "kerala"
+    const abroad = worldId !== "manchester"
+    const here = PLACES[worldId]
+    const next = PLACES[here.next]
+    const travelRef = useRef<(to: WorldId) => void>(() => {})
     const saved = runOf(progress, worldId)
 
     const go = useCallback((next: Phase) => {
@@ -118,7 +129,8 @@ export function GameHome() {
     const onEvent = useCallback((e: GameEvent) => {
         const s = sound.current
         const at = world.current
-        const inKerala = at === "kerala"
+        const away = at !== "manchester"
+        const allPages = pageCount(at)
         const saved = runOf(getProgress(), at)
         const retake = () => {
             saveRun(at, { takes: saved.takes + 1 })
@@ -140,6 +152,13 @@ export function GameHome() {
             case "roar": s?.roar(); break
             case "tool": s?.tool(); break
             case "catch": s?.catch(); break
+            case "bounce": s?.bounce(); break
+            case "turn": s?.turn(); break
+            case "bounced": s?.shielded(); break
+            case "exit":
+                s?.door()
+                travelRef.current(PLACES[at].next)
+                return
             case "slam": s?.slam(); break
             case "splash": s?.splash(); break
             case "grew": s?.grew(); break
@@ -160,16 +179,16 @@ export function GameHome() {
             case "shielded": s?.shielded(); break
             case "fixed":
                 s?.fixed()
-                if (e.bug.kind === "boss") unlock(inKerala ? "conflict-resolved" : "refactored")
+                if (e.bug.kind === "boss") unlock(BEATEN[at])
                 else if (e.bug.kind === "moth") unlock("night-shift")
                 setGuarding((n) => n && ((e.bug.goal >= 0 ? game.current?.guarding(e.bug.goal) ?? 0 : n)))
                 break
             case "cleared": {
                 setGuarding(0)
-                const id = inKerala ? Object.keys(chapters)[e.index] : cinemas[e.index].reel.slug
+                const id = goalIds(at)[e.index]
                 const cleared = saved.cleared.includes(id) ? saved.cleared : [...saved.cleared, id]
                 saveRun(at, { cleared })
-                if (!inKerala && cleared.length === cinemas.length) unlock("debugger")
+                if (!away && cleared.length === cinemas.length) unlock("debugger")
                 break
             }
             case "door":
@@ -187,17 +206,16 @@ export function GameHome() {
                 s?.skill()
                 const found = [...saved.found, e.name]
                 saveRun(at, { found })
-                if (!inKerala && found.length === skills.length) unlock("full-stack")
-                if (inKerala && found.length + saved.lit.length === allPages) unlock("paper-trail")
+                if (away ? found.length + saved.lit.length === allPages : found.length === skills.length) unlock(ALL_PAGES[at])
                 break
             }
             case "lit": {
-                const id = inKerala ? Object.keys(chapters)[e.index] : cinemas[e.index].reel.slug
+                const id = goalIds(at)[e.index]
                 const lit = [...saved.lit, id]
                 saveRun(at, { lit, x: game.current?.checkpoint ?? null })
-                if (inKerala) {
+                if (away) {
                     s?.solved()
-                    if (lit.length + saved.found.length === allPages) unlock("paper-trail")
+                    if (lit.length + saved.found.length === allPages) unlock(ALL_PAGES[at])
                     break
                 }
                 s?.light()
@@ -214,10 +232,10 @@ export function GameHome() {
                 const before = saved.best[saved.runMode]
                 const best = time !== null && (before === undefined || time < before)
                 saveRun(at, { time, done: true, ...(best && { best: { ...saved.best, [saved.runMode]: time } }) })
-                if (!inKerala && saved.runMode === "hard") unlock("hard-mode")
+                if (!away && saved.runMode === "hard") unlock("hard-mode")
                 setRun({
                     world: at, time, mode: saved.runMode, takes: saved.takes, best,
-                    skills: saved.found.length + (inKerala ? saved.lit.length : 0), allSkills: inKerala ? allPages : skills.length,
+                    skills: saved.found.length + (away ? saved.lit.length : 0), allSkills: away ? allPages : skills.length,
                 })
                 go("finale")
             }
@@ -229,12 +247,12 @@ export function GameHome() {
     const place = useCallback((x: number, hour: number | null = null) => {
         if (!art.current || !canvasRef.current) return
         const { bugs, level } = getProgress()
-        const { lit, found, time } = runOf(getProgress(), world.current)
+        const { lit, found, time, done } = runOf(getProgress(), world.current)
         game.current?.destroy()
         setNear(null)
         setLeaving(null)
         game.current = createGame({
-            canvas: canvasRef.current, art: art.current, world: makeWorld(world.current), lit, skills: found, x, hour, calm, level: bugs ? level : null, elapsed: time ?? 0, onEvent,
+            canvas: canvasRef.current, art: art.current, world: makeWorld(world.current), lit, skills: found, x, hour, calm, done, level: bugs ? level : null, elapsed: time ?? 0, onEvent,
             onFrame: (left, elapsed) => {
                 const now = clock(elapsed)
                 if (timer.current && timer.current.textContent !== now) timer.current.textContent = now
@@ -326,6 +344,8 @@ export function GameHome() {
         load()
         stage.current?.scrollIntoView({ block: "start" })
     }
+
+    travelRef.current = travel
 
     const pause = useCallback(() => {
         if (phaseNow.current !== "playing") return
@@ -502,11 +522,12 @@ export function GameHome() {
 
     const reel = near?.kind === "cinema" ? cinemas[near.index].reel : null
     const nearLit = !!reel && progress.lit.includes(reel.slug)
-    const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : near?.kind === "terminal" ? saved.lit.includes(Object.keys(chapters)[near.index]) ? "Read this page again" : "Fix the terminal" : "Switch on the projector"
+    const prompt = near?.kind === "door" ? `Go in to ${doors[near.index].label}` : near?.kind === "phone" ? "Call Steev" : near?.kind === "exit" ? `Travel to ${next.name}` : near?.kind === "terminal" ? saved.lit.includes(goalIds(worldId)[near.index]) ? "Read this page again" : "Fix the terminal" : "Switch on the projector"
     const pad = "pointer-events-auto flex pixel-btn h-[min(3.5rem,15.5vw)] w-[min(3.5rem,15.5vw)] touch-none sm:h-16 sm:w-16 items-center justify-center bg-reel-ink/85 pb-1 text-reel-bone active:text-reel-sodium"
     const chip = "flex h-11 w-11 items-center justify-center text-reel-bone/80 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium"
 
-    const goals = kerala ? Object.keys(chapters) : cinemas.map((c) => c.reel.slug)
+    const goals = goalIds(worldId)
+    const allPages = pageCount(worldId)
     const mode = modeOf(progress)
     const modeLabel = mode === "off" ? "off" : MODE_NAMES[mode]
 
@@ -525,7 +546,7 @@ export function GameHome() {
             className="game-screen reel-night relative -mt-14 h-[100svh] min-h-[20rem] overflow-hidden bg-reel-ink text-reel-bone"
             onPointerDown={() => sound.current?.wake()}
         >
-            <Image src={kerala ? "/cinema/kerala/dusk.webp" : "/cinema/game/blackout.webp"} alt="" fill priority sizes="100vw" className="object-cover object-[30%_40%]" />
+            <Image src={here.sky} alt="" fill priority sizes="100vw" className="object-cover object-[30%_40%]" />
             <canvas
                 ref={canvasRef}
                 aria-hidden
@@ -547,7 +568,7 @@ export function GameHome() {
             />
 
             {/* His name, in the sky */}
-            <div ref={title} className={cn("pointer-events-none absolute left-4 top-[4.5rem] will-change-transform sm:left-[5vw] sm:top-[max(4rem,10svh)]", kerala && "hidden")}>
+            <div ref={title} className={cn("pointer-events-none absolute left-4 top-[4.5rem] will-change-transform sm:left-[5vw] sm:top-[max(4rem,10svh)]", abroad && "hidden")}>
                 <h1 className={cn("font-display text-[min(23vw,23svh,14rem)] short:!text-[21svh] game-title leading-[0.72] transition-opacity duration-700", phase !== "ready" && "opacity-20")}>
                     Steev <span className="block pl-[0.55em] italic">Thomas</span>
                 </h1>
@@ -559,21 +580,21 @@ export function GameHome() {
             </div>
 
             {/* Under way to another world, then its name as he arrives */}
-            {kerala && phase === "ready" && (
+            {abroad && phase === "ready" && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-reel-ink/60 px-4 text-center">
-                    <p className="game-title font-display text-5xl sm:text-7xl">{status === "error" ? "The boat turned back" : "Casting off"}</p>
+                    <p className="game-title font-display text-5xl sm:text-7xl">{status === "error" ? here.failed : here.leaving}</p>
                     {status === "error" && <button type="button" onClick={load} className={cn(button, primary)}>Try again</button>}
                     {status === "error" && <button type="button" onClick={() => travel("manchester")} className={button}>Back to Manchester</button>}
                 </div>
             )}
-            {kerala && phase === "playing" && slate === 0 && (
+            {abroad && phase === "playing" && slate === 0 && (
                 <p aria-hidden className="game-slate pointer-events-none absolute inset-x-0 top-[24%] game-title text-center font-display text-5xl leading-tight [animation-duration:3s] sm:text-7xl">
-                    Kerala <span className="text-reel-sodium">and Kochi</span>
+                    {here.title[0]} <span className="text-reel-sodium">{here.title[1]}</span>
                 </p>
             )}
 
             {/* Opening shot */}
-            {phase === "ready" && !kerala && (
+            {phase === "ready" && !abroad && (
                 <div className="absolute inset-x-4 bottom-28 flex flex-col gap-4 sm:inset-x-[5vw] sm:bottom-8 sm:pr-48 xl:flex-row xl:items-end xl:justify-between xl:gap-12 [@media(pointer:fine)]:bottom-8 short:!bottom-3 short:!px-40">
                     <p className="max-w-lg font-sans text-base lg:max-xl:max-w-3xl leading-snug [text-shadow:0_0_14px_rgb(var(--reel-ink)),0_0_4px_rgb(var(--reel-ink))] sm:text-xl short:hidden">
                         Full stack developer in Manchester.{" "}
@@ -604,7 +625,7 @@ export function GameHome() {
                 </div>
             )}
 
-            {phase === "ready" && status === "ready" && !kerala && (
+            {phase === "ready" && status === "ready" && !abroad && (
                 <div className="pixel absolute right-5 top-[4.25rem] bg-reel-ink/80 sm:right-8">{musicSwitch}</div>
             )}
 
@@ -620,7 +641,7 @@ export function GameHome() {
                                 ))}
                             </span>
                         )}
-                        <span className="flex items-center gap-1.5" role="img" aria-label={`${saved.lit.length} of ${goals.length} ${kerala ? "terminals fixed" : "screens lit"}`}>
+                        <span className="flex items-center gap-1.5" role="img" aria-label={`${saved.lit.length} of ${goals.length} ${abroad ? "terminals fixed" : "screens lit"}`}>
                             {goals.map((id) => (
                                 <span
                                     key={id}
@@ -630,7 +651,7 @@ export function GameHome() {
                         </span>
                         {saved.time !== null && <span ref={timer} role="timer" aria-label="Time so far" className="min-w-[3.2em] tabular-nums">{clock(saved.time)}</span>}
                         <button type="button" onClick={() => openPanel("skills")} className="pointer-events-auto min-h-11 uppercase underline decoration-reel-bone/40 underline-offset-4 outline-none hover:text-reel-sodium focus-visible:text-reel-sodium">
-                            {kerala ? `CV ${saved.lit.length + saved.found.length}/${allPages}` : `Skills ${saved.found.length}/${skills.length}`}
+                            {abroad ? `${worldId === "kerala" ? "CV" : "Pages"} ${saved.lit.length + saved.found.length}/${allPages}` : `Skills ${saved.found.length}/${skills.length}`}
                         </button>
                     </div>
                     <div className="pixel pointer-events-auto flex items-center bg-reel-ink/80 pl-1">
@@ -659,7 +680,7 @@ export function GameHome() {
                         </div>
                     ) : guarding > 0 ? (
                         <p className={cn(mono, "pixel mx-auto w-fit bg-reel-ink/90 px-5 py-4 text-center text-[#c9f4ff]")}>
-                            {boss && !kerala && near.index === BOSS.cinema ? "Legacy Code runs this one. Beat it to switch on" : `${guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear ${guarding === 1 ? "it" : "them"} to ${kerala ? "use the terminal" : "switch on"}`}
+                            {boss && !abroad && near.index === BOSS.cinema ? "Legacy Code runs this one. Beat it to switch on" : `${guarding === 1 ? "One bug" : `${guarding} bugs`} in the wiring. Clear ${guarding === 1 ? "it" : "them"} to ${abroad ? "use the terminal" : "switch on"}`}
                         </p>
                     ) : (
                         <button
@@ -721,9 +742,9 @@ export function GameHome() {
             {phase === "finale" && (
                 <div
                     className="absolute inset-0 flex flex-col items-center justify-end bg-cover bg-center px-6 pb-[9vh] text-center duration-1000 animate-in fade-in"
-                    style={{ backgroundImage: `linear-gradient(to top, rgb(var(--reel-ink)) 8%, rgb(var(--reel-ink) / 0.7) 45%, transparent 75%), url(${kerala ? "/cinema/kerala/dawn.webp" : "/cinema/hero-plate.webp"})` }}
+                    style={{ backgroundImage: `linear-gradient(to top, rgb(var(--reel-ink)) 8%, rgb(var(--reel-ink) / 0.7) 45%, transparent 75%), url(${here.ending})` }}
                 >
-                    <h2 className="game-title font-display text-[clamp(3rem,9vw,8rem)] leading-[0.95]">{kerala ? "Conflict resolved." : <>The city&apos;s back on.</>}</h2>
+                    <h2 className="game-title font-display text-[clamp(3rem,9vw,8rem)] leading-[0.95]">{here.finale}</h2>
                     {run && run.time !== null && (
                         <p className="pixel mt-6 flex flex-wrap items-baseline justify-center gap-x-5 bg-reel-ink/85 px-5 py-3 font-pixel text-sm uppercase">
                             <span className="font-display text-4xl text-reel-sodium">{clock(run.time)}</span>
@@ -732,10 +753,10 @@ export function GameHome() {
                         </p>
                     )}
                     <p className="mt-6 max-w-lg font-sans text-lg text-reel-bone/85 sm:text-xl short:hidden">
-                        {kerala ? (
+                        {abroad ? (
                             <>
-                                {saved.lit.length + saved.found.length} of {allPages} CV pages found in {saved.takes === 1 ? "a single take" : `${saved.takes} takes`}.
-                                That was my degree, my first job and two years working for a team in Dallas. The story carries on in Dublin and Manchester.
+                                {saved.lit.length + saved.found.length} of {allPages} pages found in {saved.takes === 1 ? "a single take" : `${saved.takes} takes`}.
+                                {" "}{here.story}
                             </>
                         ) : (
                             <>
@@ -744,10 +765,11 @@ export function GameHome() {
                             </>
                         )}
                     </p>
-                    <div className="mt-8 flex flex-wrap justify-center gap-4">
-                        <button type="button" onClick={() => show("contact")} className={cn(button, primary)}>Get in touch</button>
+                    <div className="mt-8 flex max-w-4xl flex-wrap justify-center gap-4">
+                        <button type="button" onClick={() => travel(here.next)} className={cn(button, primary)}>Next stop: {next.name}</button>
+                        <button type="button" onClick={() => show("contact")} className={button}>Get in touch</button>
                         {run && <button type="button" onClick={() => setPanel("share")} className={button}>Share my run</button>}
-                        {kerala ? <button type="button" onClick={() => setPanel("skills")} className={button}>Read the CV</button> : <Link href="/projects" className={button}>All projects</Link>}
+                        {abroad ? <button type="button" onClick={() => setPanel("skills")} className={button}>Read the pages</button> : <Link href="/projects" className={button}>All projects</Link>}
                         <button type="button" onClick={() => setPanel("worlds")} className={button}>Worlds</button>
                         <button type="button" onClick={newGame} className={button}>Play again</button>
                         <button type="button" onClick={start} className={button}>Keep exploring</button>
@@ -775,12 +797,12 @@ export function GameHome() {
                             <WorldPicker at={worldId} onPick={travel} />
                         ) : panel === "terminal" ? (
                             <Terminal
-                                key={terminal} id={goals[terminal]} solved={saved.lit.includes(goals[terminal])} found={saved.found} button={button} primary={primary}
+                                key={terminal} back={here.pages.back} id={goals[terminal]} solved={saved.lit.includes(goals[terminal])} found={saved.found} button={button} primary={primary}
                                 onSolve={() => game.current?.solve(terminal)}
                                 onWrong={() => sound.current?.wrong()}
                             />
-                        ) : panel === "skills" && kerala ? (
-                            <CvPages run={saved} button={button} />
+                        ) : panel === "skills" && abroad ? (
+                            <CvPages world={worldId} run={saved} button={button} />
                         ) : panel === "share" && run ? (
                             <>
                                 <Dialog.Title className="pr-10 font-display text-4xl leading-none sm:text-5xl">Share my run</Dialog.Title>

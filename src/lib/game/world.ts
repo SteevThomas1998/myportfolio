@@ -3,7 +3,7 @@
 
 import type { BugKind, Tool } from "./level"
 
-export type WorldId = "manchester" | "kerala"
+export type WorldId = "manchester" | "kerala" | "istanbul"
 
 export interface Platform {
     art: string
@@ -17,6 +17,10 @@ export interface Platform {
     thin: boolean
     /** Drifts this far each way, once every so many seconds */
     drift?: { x: number; y: number; every: number; from: number }
+    /** An awning: throws him back up, higher if he's holding jump */
+    bounce: boolean
+    /** Old tiles: seconds since he stepped on them, or null while they're whole */
+    crumble?: number | null
     homeX: number
     homeY: number
     vx: number
@@ -41,9 +45,19 @@ export interface Rope {
     speed: number
 }
 
+/** A cable to slide down, from high to low */
+export interface Zip {
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+}
+
 export interface World {
     id: WorldId
     name: string
+    /** The departures board that leads on to the next world */
+    exit: { x: number; y: number }
     start: number
     end: number
     platforms: Platform[]
@@ -53,8 +67,11 @@ export interface World {
     moths: { name: string; x: number; y: number }[]
     fish: { x: number; every: number; from: number }[]
     ropes: Rope[]
+    zips: Zip[]
+    /** Street cats, who know a thing or two */
+    cats: { x: number; y: number; says: string }[]
     /** `goal` is the one it guards, or -1 when it guards the way out */
-    boss: { kind: "legacy" | "hydra"; name: string; goal: number; x: number; y: number }
+    boss: { kind: "legacy" | "hydra" | "twoface"; name: string; goal: number; x: number; y: number }
     /** Film reels in Manchester, CV pages elsewhere */
     pickups: { name: string; x: number; y: number }[]
     tools: { tool: Tool; x: number; y: number }[]
@@ -65,8 +82,8 @@ export interface World {
     time: number
 }
 
-export const platform = (art: string, x: number, y: number, w: number, more: Partial<Pick<Platform, "safe" | "thin" | "drift">> = {}): Platform => ({
-    art, x, y, w, safe: true, thin: false, homeX: x, homeY: y, vx: 0, vy: 0, ...more,
+export const platform = (art: string, x: number, y: number, w: number, more: Partial<Pick<Platform, "safe" | "thin" | "drift" | "bounce" | "crumble">> = {}): Platform => ({
+    art, x, y, w, safe: true, thin: false, bounce: false, homeX: x, homeY: y, vx: 0, vy: 0, ...more,
 })
 
 /** Height of the water now. It lingers at low and high tide. */
@@ -77,9 +94,18 @@ export function waterAt(world: World, time = world.time) {
     return low + (high - low) * (0.5 + Math.max(-0.5, Math.min(0.5, wave * 0.72)))
 }
 
+/** Loose tiles hold for this long, then drop, and are back a while later */
+export const CRUMBLES = 0.65
+const MENDED = 3.6
+export const fallen = (p: Platform) => (p.crumble ?? 0) > CRUMBLES
+
 export function moveWorld(world: World, dt: number) {
     world.time += dt
     for (const p of world.platforms) {
+        if (p.crumble != null) {
+            p.crumble += dt
+            if (p.crumble > MENDED) p.crumble = null
+        }
         if (!p.drift) continue
         const turn = (world.time / p.drift.every) * Math.PI * 2 + p.drift.from
         const x = p.homeX + Math.sin(turn) * p.drift.x
