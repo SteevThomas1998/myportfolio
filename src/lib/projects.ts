@@ -145,7 +145,8 @@ export const allProjects: Project[] = [
             "A travel page with a world map to fly around, collecting passport stamps",
             "A second world in Kerala: moving houseboats, tides, rope swings, and terminals with a bug to fix",
             "My CV as pages to find, with the Plugin Hydra guarding the way out",
-            "Seventeen trophies hidden around the site",
+            "A third world over Istanbul's rooftops: zip lines, bouncing awnings, crumbling tiles, and a boss that says one thing and does another",
+            "Nineteen trophies hidden around the site",
             "⌘K command palette and a help panel with the controls and an AI assistant that knows my work",
             "Calmer version for visitors who prefer reduced motion",
             "Contact form with reCAPTCHA and Resend email"

@@ -1,5 +1,5 @@
-import type { Platform, Rope, World } from "./world"
-import { waterAt } from "./world"
+import type { Platform, Rope, World, Zip } from "./world"
+import { fallen, waterAt } from "./world"
 
 export const STEP = 1 / 120
 const RUN = 470
@@ -22,6 +22,12 @@ const LEDGE = 34
 export const HANG = 150
 const CATCH = 118
 const WIDEST = 1.15
+/** Sliding down a zip line: slowest, its own pace, and as fast as leaning in will take him */
+const ZIP = { slow: 300, pace: 560, fast: 760 }
+const ZIP_CATCH = 74
+/** How hard an awning throws him, and with jump held */
+const BOUNCE = 1290
+const BOUNCE_HELD = 1500
 
 export interface Input {
     left: boolean
@@ -57,6 +63,10 @@ export interface Player {
     air: number
     airLeft: number
     rope: Rope | null
+    /** The zip line he's on, how far along it he is, and how fast */
+    zip: { line: Zip; at: number; speed: number } | null
+    /** Thrown up by an awning, so letting go of jump doesn't cut it short */
+    sprung: boolean
     /** Seconds before he can catch a rope again */
     ropeRest: number
     /** How far his hands still are from the rope's end, just after catching it */
@@ -80,11 +90,11 @@ export function spawn(world: World, x: number): Player {
         x: inset, y: roof.y, vx: 0, vy: 0, facing: 1, grounded: true, roof, safe: roof,
         distance: 0, coyote: 0, buffer: 0, jumpHeld: false,
         ducking: false, slide: 0, slideRest: 0, slideReady: false, downHeld: false, air: 0, airLeft: 0,
-        rope: null, ropeRest: 0, reachX: 0, reachY: 0,
+        rope: null, zip: null, sprung: false, ropeRest: 0, reachX: 0, reachY: 0,
     }
 }
 
-export type Move = "jump" | "land" | "fall" | "slide" | "catch"
+export type Move = "jump" | "land" | "fall" | "slide" | "catch" | "bounce"
 
 /** Advance the player by one fixed step. Returns what happened, for sound and effects. */
 export function step(p: Player, input: Input, world: World, dt = STEP): Move | null {
@@ -93,6 +103,7 @@ export function step(p: Player, input: Input, world: World, dt = STEP): Move | n
 
     p.ropeRest = Math.max(0, p.ropeRest - dt)
     if (p.rope) return swing(p, p.rope, input, dir, dt)
+    if (p.zip) return ride(p, p.zip, input, dt)
 
     // Boats carry him along
     if (p.grounded) {
@@ -151,7 +162,8 @@ export function step(p: Player, input: Input, world: World, dt = STEP): Move | n
     }
 
     // Letting go early cuts the jump short
-    p.vy += GRAVITY * dt * (p.vy < 0 && !input.jump ? 2.2 : 1)
+    if (p.vy >= 0) p.sprung = false
+    p.vy += GRAVITY * dt * (p.vy < 0 && !input.jump && !p.sprung ? 2.2 : 1)
     p.vy = Math.min(p.vy, 1500)
 
     const prevY = p.y
@@ -170,9 +182,19 @@ export function step(p: Player, input: Input, world: World, dt = STEP): Move | n
     const wasGrounded = p.grounded
     p.grounded = false
     for (const b of world.platforms) {
-        if (nx + HALF <= b.x || nx - HALF >= b.x + b.w || p.y < b.y) continue
+        if (nx + HALF <= b.x || nx - HALF >= b.x + b.w || p.y < b.y || fallen(b)) continue
         if (p.vy >= 0 && prevY <= b.y + (b.thin ? 14 : LEDGE)) {
             p.y = b.y
+            if (b.bounce && p.vy > 150 && !input.down) {
+                p.vy = -(input.jump ? BOUNCE_HELD : BOUNCE)
+                p.sprung = true
+                p.jumpHeld = input.jump
+                p.buffer = 0
+                p.roof = b
+                event = "bounce"
+                continue
+            }
+            if (b.crumble === null) b.crumble = 0
             if (!wasGrounded && p.vy > 260) event = "land"
             p.vy = 0
             p.grounded = true
@@ -205,12 +227,60 @@ export function step(p: Player, input: Input, world: World, dt = STEP): Move | n
             p.jumpHeld = true
             return "catch"
         }
+        for (const line of world.zips) {
+            const long = Math.hypot(line.x2 - line.x1, line.y2 - line.y1)
+            const at = ((hands.x - line.x1) * (line.x2 - line.x1) + (hands.y - line.y1) * (line.y2 - line.y1)) / long
+            if (at < -30 || at > long - 120) continue
+            const on = along(line, Math.max(0, at))
+            if (Math.hypot(hands.x - on.x, hands.y - on.y) > ZIP_CATCH) continue
+            p.zip = { line, at: Math.max(0, at), speed: Math.max(ZIP.slow, Math.min(ZIP.pace, p.vx)) }
+            p.reachX = hands.x - on.x
+            p.reachY = hands.y - on.y
+            p.facing = 1
+            p.slide = 0
+            p.sprung = false
+            p.jumpHeld = true
+            return "catch"
+        }
     }
     if (p.y > Math.min(p.safe.y + 900, waterAt(world) + 26)) event = "fall"
     return event
 }
 
 export const endOf = (r: Rope) => ({ x: r.x + Math.sin(r.angle) * r.length, y: r.y + Math.cos(r.angle) * r.length })
+
+/** A point some way along a zip line. The cable sags a little in the middle. */
+export function along(z: Zip, at: number) {
+    const t = at / Math.hypot(z.x2 - z.x1, z.y2 - z.y1)
+    return { x: z.x1 + (z.x2 - z.x1) * t, y: z.y1 + (z.y2 - z.y1) * t + Math.sin(t * Math.PI) * 26 }
+}
+
+function ride(p: Player, zip: NonNullable<Player["zip"]>, input: Input, dt: number): Move | null {
+    const { line } = zip
+    const long = Math.hypot(line.x2 - line.x1, line.y2 - line.y1)
+    // Lean in to go faster, or back to slow down
+    const pace = input.left ? ZIP.slow : input.right ? ZIP.fast : ZIP.pace
+    zip.speed += Math.max(-1100 * dt, Math.min(620 * dt, pace - zip.speed))
+    zip.at += zip.speed * dt
+    const close = Math.exp(-dt * 14)
+    p.reachX *= close
+    p.reachY *= close
+    const hands = along(line, Math.min(zip.at, long))
+    p.x = hands.x + p.reachX
+    p.y = hands.y + HANG + p.reachY
+    p.vx = (zip.speed * (line.x2 - line.x1)) / long
+    p.vy = 0
+    const jumped = input.jump && !p.jumpHeld
+    p.jumpHeld = input.jump
+    const ended = zip.at >= long
+    if (!jumped && !input.down && !ended) return null
+    p.zip = null
+    p.ropeRest = 0.3
+    p.airLeft = p.air
+    p.vx = Math.min(640, p.vx)
+    p.vy = jumped ? -860 : ended ? -260 : 0
+    return jumped ? "jump" : null
+}
 
 /** Ropes nobody is holding settle back to a gentle sway */
 export function swayRopes(world: World, p: Player, dt: number) {

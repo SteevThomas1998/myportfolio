@@ -6,6 +6,7 @@
 import { createHydra, cut, stepHydra, type Hydra } from "./hydra"
 import type { BugKind } from "./level"
 import { heightOf, type Player } from "./physics"
+import { crack, createTwoFace, open, settle, stepTwoFace, type TwoFace } from "./twoface"
 import { waterAt, type World } from "./world"
 
 export type Level = "easy" | "normal" | "hard"
@@ -20,6 +21,8 @@ interface Rules {
     bossHp: number
     /** For each of the Hydra's heads */
     headHp: number
+    /** For each stage of the Two-Faced API */
+    faceHp: number
     /** Seconds a bug glows before it fires */
     charge: number
     /** Shot speed, and the wait between shots */
@@ -29,9 +32,9 @@ interface Rules {
     burns: boolean
 }
 export const RULES: Record<Level, Rules> = {
-    easy: { hits: 5, hp: 3, bossHp: 60, headHp: 6, charge: 0.7, speed: 0.9, rest: 1, burns: true },
-    normal: { hits: 3, hp: 5, bossHp: 120, headHp: 9, charge: 0.5, speed: 1.15, rest: 0.7, burns: false },
-    hard: { hits: 3, hp: 7, bossHp: 150, headHp: 12, charge: 0.42, speed: 1.4, rest: 0.5, burns: false },
+    easy: { hits: 5, hp: 3, bossHp: 60, headHp: 6, faceHp: 9, charge: 0.7, speed: 0.9, rest: 1, burns: true },
+    normal: { hits: 3, hp: 5, bossHp: 120, headHp: 9, faceHp: 17, charge: 0.5, speed: 1.15, rest: 0.7, burns: false },
+    hard: { hits: 3, hp: 7, bossHp: 150, headHp: 12, faceHp: 18, charge: 0.42, speed: 1.4, rest: 0.5, burns: false },
 }
 
 /** They see further than his beam reaches, so they get the first shot */
@@ -49,7 +52,7 @@ export const POWER_TIME = { beam: 12, air: 15 }
 export type Power = "shield" | "beam" | "air"
 
 export interface Bug {
-    kind: BugKind | "moth" | "boss" | "fish" | "head"
+    kind: BugKind | "moth" | "boss" | "fish" | "head" | "face"
     name: string
     /** The goal it guards, or -1 */
     goal: number
@@ -100,9 +103,11 @@ export interface Shot {
 }
 
 export type CombatEvent =
-    | { type: "beam" | "static" | "hit" | "down" | "roar" | "shielded" | "parry" | "slam" | "splash" }
+    | { type: "beam" | "static" | "hit" | "down" | "roar" | "shielded" | "parry" | "slam" | "splash" | "turn" }
     /** A head was cut: the wrong one, or the one that ends a stage */
     | { type: "grew" | "stage"; bug: Bug }
+    /** The calm face sent his light back */
+    | { type: "bounced"; bug: Bug }
     | { type: "fixed"; bug: Bug }
     | { type: "cleared"; index: number }
 
@@ -115,7 +120,7 @@ export function createCombat(start: Level | null, world: World, random: () => nu
     const fixedMoths = new Set<string>()
 
     const hatch = (kind: Bug["kind"], name: string, goal: number, home: number, roofY: number): Bug => {
-        const hp = kind === "boss" ? rules.bossHp : kind === "head" ? rules.headHp : kind === "fish" ? 1 : rules.hp
+        const hp = kind === "boss" ? rules.bossHp : kind === "head" ? rules.headHp : kind === "face" ? rules.faceHp : kind === "fish" ? 1 : rules.hp
         return {
             kind, name, goal, home, roofY, x: home, y: roofY - (kind === "flyer" || kind === "moth" ? 215 : 0),
             dir: -1, hp, maxHp: hp, charge: 0, cool: 0.05, hurt: 0, age: (home % 7) * 1.3, awake: false,
@@ -128,6 +133,9 @@ export function createCombat(start: Level | null, world: World, random: () => nu
         bugs: [] as Bug[],
         boss: null as Boss | null,
         hydra: null as Hydra | null,
+        twoface: null as TwoFace | null,
+        /** Seconds before the calm face can send another shot back */
+        echo: 0,
         shots: [] as Shot[],
         hits: rules.hits,
         maxHits: rules.hits,
@@ -148,9 +156,18 @@ export function createCombat(start: Level | null, world: World, random: () => nu
             fight.hits = fight.maxHits = rules.hits
             fight.boss = null
             fight.hydra = null
+            fight.twoface = null
             fight.bugs = level ? world.guards.filter((g) => g.goal !== legacy?.goal && !lit(g.goal)).map(guard) : []
             if (!level) return
             for (const f of world.fish) fight.bugs.push({ ...hatch("fish", "memory leak", -1, f.x, 0), age: f.from, cool: f.every })
+            if (world.boss.kind === "twoface") {
+                const roof = world.platforms.find((r) => r.safe && world.boss.x > r.x && world.boss.x < r.x + r.w)!
+                const bug = hatch("face", world.boss.name, -1, world.boss.x, world.boss.y)
+                fight.twoface = createTwoFace(bug, world.boss.x, roof.w)
+                Object.assign(bug, { x: fight.twoface.perches.right, y: world.boss.y - 235 })
+                fight.bugs.push(bug)
+                return
+            }
             if (!legacy) {
                 fight.hydra = createHydra(world.boss.x, world.boss.y)
                 return
@@ -177,6 +194,7 @@ export function createCombat(start: Level | null, world: World, random: () => nu
                 fight.bugs = fight.bugs.filter((b) => b.kind !== "head")
                 Object.assign(fight.hydra, { heads: [], coming: [], awake: false })
             }
+            if (fight.twoface) settle(fight.twoface)
             if (!fight.boss) return
             const { bug } = fight.boss
             const third = bug.maxHp / 3
@@ -190,6 +208,7 @@ export function createCombat(start: Level | null, world: World, random: () => nu
         step(dt: number, p: Player, firing: boolean, dark: number, emit: (e: CombatEvent) => void) {
             fight.grace = Math.max(0, fight.grace - dt)
             fight.cool = Math.max(0, fight.cool - dt)
+            fight.echo = Math.max(0, fight.echo - dt)
             fight.power.beam = Math.max(0, fight.power.beam - dt)
             fight.power.air = Math.max(0, fight.power.air - dt)
             p.air = fight.power.air > 0 ? 1 : 0
@@ -207,7 +226,7 @@ export function createCombat(start: Level | null, world: World, random: () => nu
             for (const b of fight.bugs) {
                 b.age += dt
                 b.hurt = Math.max(0, b.hurt - dt)
-                if (b.kind === "boss" || b.kind === "head") continue
+                if (b.kind === "boss" || b.kind === "head" || b.kind === "face") continue
                 if (b.kind === "fish") {
                     // Up out of the water and back, then a wait
                     const t = (b.age % b.cool) / 1.25
@@ -269,6 +288,16 @@ export function createCombat(start: Level | null, world: World, random: () => nu
                 }
             }
 
+            if (fight.twoface) {
+                const { twoface } = fight
+                stepTwoFace(twoface, dt, p, {
+                    speed: rules.speed, rest: rules.rest, charge: rules.charge, random, emit,
+                    shoot: (x, y, vx, vy, life) => fight.shots.push({ x, y, vx, vy, life, from: "bug", damage: 1, heavy: true }),
+                })
+                const { bug } = twoface
+                if (bug.awake && Math.abs(bug.x - p.x) < 96 && Math.abs(bug.y - (p.y - heightOf(p) / 2)) < heightOf(p) / 2 + 70 && fight.grace === 0) hurt(p, p.x < bug.x ? -1 : 1, emit)
+            }
+
             if (firing && fight.cool === 0) {
                 const reach = Math.min(REACH, fight.sight - 70)
                 fight.cool = FIRE_GAP
@@ -278,7 +307,7 @@ export function createCombat(start: Level | null, world: World, random: () => nu
                 for (const b of fight.bugs) {
                     const at = heart(b)
                     const ahead = (at.x - p.x) * p.facing
-                    if (ahead < -10 || ahead > reach || Math.abs(b.y - p.y) > (b.kind === "head" ? 620 : 380) || (b.kind === "fish" && !b.awake)) continue
+                    if (ahead < -10 || ahead > reach || Math.abs(b.y - p.y) > (b.kind === "head" ? 620 : 380) || ((b.kind === "fish" || b.kind === "face") && !b.awake)) continue
                     // The Hydra's heads are picked by height: jump for the high ones, duck for the low
                     const score = b.kind === "head" ? Math.abs(at.y - from.y) : ahead
                     if (score < best) [to, best] = [at, score]
@@ -311,9 +340,19 @@ export function createCombat(start: Level | null, world: World, random: () => nu
                     const static_ = fight.shots.find((o) => o.from === "bug" && !o.heavy && o.life > 0 && near(s, o.x, o.y, 46))
                     if (static_) static_.life = 0
                     const b = fight.bugs.find((o) =>
-                        o.kind === "boss" ? Math.abs(s.x - o.x) < 205 && s.y > o.roofY - 300 && s.y < o.roofY : (o.kind !== "fish" || o.awake) && near(s, o.x, heart(o).y, o.kind === "head" ? 74 : 58)
+                        o.kind === "boss" ? Math.abs(s.x - o.x) < 205 && s.y > o.roofY - 300 && s.y < o.roofY : ((o.kind !== "fish" && o.kind !== "face") || o.awake) && near(s, o.x, heart(o).y, o.kind === "face" ? 112 : o.kind === "head" ? 74 : 58)
                     )
                     if (!b) continue
+                    // The calm face sends his own light back. A shot of its own, returned, gets through either face.
+                    if (b.kind === "face" && fight.twoface && !open(fight.twoface) && s.damage < 4) {
+                        s.life = 0
+                        if (fight.echo > 0) continue
+                        fight.echo = 0.7
+                        const aim = Math.atan2(p.y - 80 - s.y, p.x - s.x)
+                        fight.shots.push({ x: s.x, y: s.y, vx: Math.cos(aim) * 400 * rules.speed, vy: Math.sin(aim) * 400 * rules.speed, life: 2.4, from: "bug", damage: 1, heavy: false })
+                        emit({ type: "bounced", bug: b })
+                        continue
+                    }
                     s.life = 0
                     b.hurt = 0.2
                     b.awake = true
@@ -387,6 +426,13 @@ export function createCombat(start: Level | null, world: World, random: () => nu
             fight.shots = fight.shots.filter((s) => s.from === "hero")
             return emit({ type: "fixed", bug: { ...b, kind: "boss", name: world.boss.name } })
         }
+        if (b.kind === "face" && fight.twoface) {
+            fight.shots = fight.shots.filter((s) => s.from === "hero")
+            if (crack(fight.twoface, { random }) === "stage") return emit({ type: "stage", bug: b })
+            fight.twoface = null
+            fight.bugs = fight.bugs.filter((o) => o !== b)
+            return emit({ type: "fixed", bug: { ...b, kind: "boss" } })
+        }
         const gone = b.kind === "boss" ? fight.bugs.filter((o) => o.goal === b.goal) : [b]
         if (b.kind === "boss") {
             fight.boss = null
@@ -419,6 +465,8 @@ export function createCombat(start: Level | null, world: World, random: () => nu
         fight.grace = GRACE
         p.slide = 0
         p.rope = null
+        p.zip = null
+        p.sprung = false
         p.ropeRest = 0.6
         p.vx = push * 380
         p.vy = -420

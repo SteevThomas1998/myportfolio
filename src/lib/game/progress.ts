@@ -16,6 +16,8 @@ export const trophies = {
     "location-scout": { name: "Location scout", how: "Visit the travel page" },
     "conflict-resolved": { name: "Conflict resolved", how: "Beat the Plugin Hydra in Kerala" },
     "paper-trail": { name: "Paper trail", how: "Find every CV page in Kerala" },
+    "straight-answer": { name: "Straight answer", how: "Beat the Two-Faced API in Istanbul" },
+    "fully-certified": { name: "Fully certified", how: "Find every page in Istanbul" },
     "return-to-sender": { name: "Return to sender", how: "Send a shot back by firing just before it lands" },
     "frequent-flyer": { name: "Frequent flyer", how: "Collect every stamp on the travel map" },
     "directors-notes": { name: "Director's notes", how: "Open a blog post" },
@@ -97,15 +99,17 @@ function load() {
         const best = (v: Partial<Record<Mode, unknown>> | undefined) =>
             Object.fromEntries(MODES.flatMap((m) => (Number.isFinite(v?.[m]) ? [[m, v![m] as number]] : []))) as RunSave["best"]
         const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null)
-        const kerala = saved.worlds?.kerala
+        const runs = (["kerala", "istanbul"] as const).flatMap((id) => {
+            const run = saved.worlds?.[id]
+            if (!run) return []
+            return [[id, {
+                lit: list(run.lit), found: list(run.found), cleared: list(run.cleared), takes: number(run.takes) ?? 1,
+                x: number(run.x), hour: number(run.hour), time: number(run.time) ?? 0,
+                runMode: MODES.includes(run.runMode) ? run.runMode : "easy", best: best(run.best), done: run.done === true,
+            } satisfies RunSave]]
+        })
         state = {
-            worlds: kerala ? {
-                kerala: {
-                    lit: list(kerala.lit), found: list(kerala.found), cleared: list(kerala.cleared), takes: number(kerala.takes) ?? 1,
-                    x: number(kerala.x), hour: number(kerala.hour), time: number(kerala.time) ?? 0,
-                    runMode: MODES.includes(kerala.runMode) ? kerala.runMode : "easy", best: best(kerala.best), done: kerala.done === true,
-                },
-            } : {},
+            worlds: Object.fromEntries(runs),
             trophies: list(saved.trophies).filter((id): id is TrophyId => id in trophies),
             lit: list(saved.lit),
             skills: list(saved.skills),

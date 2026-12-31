@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 const WORLDS: { id?: WorldId; name: string; art: number; about: string }[] = [
     { id: "manchester", name: "Manchester", art: 0, about: "Four cinemas, four projects, and Legacy Code on the last roof." },
     { id: "kerala", name: "Kerala and Kochi", art: 1, about: "Houseboats, tides and rope swings. My degree and first jobs, guarded by the Plugin Hydra." },
-    { name: "Istanbul", art: 4, about: "Zip lines over the domes." },
+    { id: "istanbul", name: "Istanbul", art: 4, about: "Zip lines, awnings and loose tiles. My certificates and toolkit, kept from you by the Two-Faced API." },
     { name: "Dublin", art: 2, about: "The Master's, and a shop to carry across the river." },
 ]
 
@@ -21,7 +21,7 @@ export function WorldPicker({ at, onPick }: { at: WorldId; onPick: (world: World
     return (
         <>
             <Dialog.Title className="pr-10 font-display text-4xl leading-none sm:text-5xl">Choose a world</Dialog.Title>
-            <p className="mt-3 text-lg text-reel-bone/80">Each one is a place I&apos;ve lived or been to, with a chapter of my story in it.</p>
+            <p className="mt-3 text-lg text-reel-bone/80">Each one is a place I&apos;ve lived or been to, with a chapter of my story in it. The departures board at the end of each leads to the next.</p>
             <ul className="mt-7 grid gap-5 px-[3px] sm:grid-cols-2">
                 {WORLDS.map(({ id, name, art, about }) => {
                     const run = id && runOf(progress, id)

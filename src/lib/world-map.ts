@@ -28,7 +28,7 @@ export interface Stage {
 const SETUP: { name: string; art: number; shift?: number; play?: string }[] = [
     { name: "Ireland", art: 2, shift: -0.42 },
     { name: "United Kingdom", art: 0, shift: 0.42, play: "/" },
-    { name: "Turkey", art: 4 },
+    { name: "Turkey", art: 4, play: "/?world=istanbul" },
     { name: "India", art: 1, play: "/?world=kerala" },
     { name: "Thailand", art: 3 },
     { name: "Spain", art: 6 },

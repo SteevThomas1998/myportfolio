@@ -93,6 +93,9 @@ export function kerala(): World {
             { x: platforms[14].x - 115, every: 3, from: 1.6 },
             { x: platforms[17].x - 110, every: 2.4, from: 0.8 },
         ],
+        exit: { x: arena.x + 1250, y: arena.y },
+        zips: [],
+        cats: [],
         ropes: [
             { x: platforms[10].x + platforms[10].w + 270, y: 90, length: 330, angle: 0, speed: 0 },
             { x: platforms[10].x + platforms[10].w + 660, y: 80, length: 330, angle: 0, speed: 0 },
@@ -100,7 +103,7 @@ export function kerala(): World {
             { x: platforms[17].x + platforms[17].w + 625, y: 30, length: 330, angle: 0, speed: 0 },
         ],
         boss: { kind: "hydra", name: "Plugin Hydra", goal: -1, x: arena.x + arena.w + 130, y: arena.y },
-        pickups: Object.keys(loosePages).map((name, i) => ({ name, ...spots[i] })),
+        pickups: Object.entries(loosePages).filter(([, p]) => p.world === "kerala").map(([name], i) => ({ name, ...spots[i] })),
         tools: [
             { tool: "TypeScript", ...over(3, 80, 80) },
             { tool: "AWS", ...over(6, 140, 80) },
