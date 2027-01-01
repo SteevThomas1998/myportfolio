@@ -3,17 +3,16 @@ import dynamic from "next/dynamic"
 import { ExperienceTimeline } from "@/components/experience-timeline"
 import { SceneHeader, SectionTitle } from "@/components/cinema/scene-header"
 import { StoryLevel } from "@/components/cinema/story-level"
+import { JsonLd } from "@/components/json-ld"
 import { education, laurels, skills } from "@/lib/credentials"
+import { aboutGraph, pageMeta } from "@/lib/seo"
 
 const CVDownloadButton = dynamic(() => import("@/components/cv-download-button").then((mod) => mod.CVDownloadButton), {
     ssr: false,
     loading: () => <span className="inline-block h-11 w-64 animate-pulse bg-reel-bone/10" />,
 })
 
-export const metadata: Metadata = {
-    title: "About — Steev Thomas",
-    description: "From Kerala to Dublin to Manchester: the story so far of full stack developer Steev Thomas.",
-}
+export const metadata: Metadata = pageMeta("/about", "About — Steev Thomas", "From Kerala to Dublin to Manchester: the story so far of full stack developer Steev Thomas.")
 
 function Laurel() {
     return (
@@ -35,6 +34,7 @@ function Laurel() {
 export default function AboutPage() {
     return (
         <div className="overflow-x-clip">
+            <JsonLd data={aboutGraph} />
             <SceneHeader
                 kicker="Biography · Four stops and counting"
                 title={

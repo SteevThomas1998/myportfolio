@@ -5,6 +5,8 @@ import Link from "next/link"
 import Image from "next/image"
 import { Metadata } from "next"
 import { reelArt } from "@/lib/reels"
+import { JsonLd } from "@/components/json-ld"
+import { projectGraph } from "@/lib/seo"
 
 interface Props {
     params: {
@@ -30,6 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {
         title: `${project.title} - Projects`,
         description: project.description,
+        alternates: { canonical: `/projects/${project.slug}` },
         openGraph: {
             type: "article",
             title: project.title,
@@ -60,6 +63,7 @@ export default function ProjectDetailPage({ params }: Props) {
 
     return (
         <div className="overflow-x-clip pb-24">
+            <JsonLd data={projectGraph(project)} />
             {art && (
                 <div className="relative h-[46vh] min-h-[280px] w-full overflow-hidden">
                     <Image src={art.poster} alt={`${project.title} key art`} fill priority sizes="100vw" className="object-cover" />
