@@ -3,7 +3,9 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import { ArrowLeft } from "lucide-react"
+import { JsonLd } from "@/components/json-ld"
 import { blogPosts } from "@/lib/blog-data"
+import { postGraph } from "@/lib/seo"
 
 interface BlogPostPageProps {
     params: {
@@ -23,6 +25,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
     return {
         title: `${post.title} — Steev Thomas`,
         description: post.excerpt,
+        alternates: { canonical: `/blog/${post.slug}` },
         openGraph: {
             type: "article",
             title: post.title,
@@ -30,6 +33,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
             url: `/blog/${post.slug}`,
             images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Steev Thomas, Full Stack Developer" }],
         },
+        twitter: { card: "summary_large_image", title: post.title, description: post.excerpt, images: ["/og.jpg"] },
     }
 }
 
@@ -47,6 +51,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
 
     return (
         <article className="px-4 pb-24 pt-10 sm:px-[6vw]">
+            <JsonLd data={postGraph(post)} />
             <Link
                 href="/blog"
                 className="group inline-flex items-center py-2 font-pixel text-xs uppercase tracking-[0.02em] text-reel-bone/75 transition-colors hover:text-reel-sodium"

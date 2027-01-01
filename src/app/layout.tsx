@@ -3,6 +3,8 @@ import { Bungee, Chakra_Petch, JetBrains_Mono, Silkscreen } from "next/font/goog
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
+import { JsonLd } from "@/components/json-ld";
+import { siteGraph } from "@/lib/seo";
 import { GameLayer } from "@/components/game/game-layer";
 import { RooftopReturn } from "@/components/game/rooftop-return";
 import { Analytics } from "@vercel/analytics/next";
@@ -74,6 +76,7 @@ export default function RootLayout({
             <GameLayer />
           </div>
         </ThemeProvider>
+        <JsonLd data={siteGraph} />
         <Analytics />
       </body>
     </html>

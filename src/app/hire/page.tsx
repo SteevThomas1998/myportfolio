@@ -2,25 +2,23 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { CopyEmail } from "@/components/copy-email"
+import { JsonLd } from "@/components/json-ld"
 import { education } from "@/lib/credentials"
 import { experience } from "@/lib/experience"
 import { allProjects } from "@/lib/projects"
 import { reelArt } from "@/lib/reels"
+import { hireGraph, pageMeta } from "@/lib/seo"
 import { cn } from "@/lib/utils"
 
 const EMAIL = "stevethomaswk@gmail.com"
 const LINKEDIN = "https://linkedin.com/in/steve-thomas-2788641a9"
 const mailto = `mailto:${EMAIL}?subject=${encodeURIComponent("A role for you")}`
 
-const title = "Hire Steev Thomas — Full Stack Developer, Manchester"
-const description = "The one-minute version: what I do, the results I've had, three projects and how to reach me."
-export const metadata: Metadata = {
-    title,
-    description,
-    alternates: { canonical: "/hire" },
-    openGraph: { type: "website", siteName: "Steev Thomas", title, description, url: "/hire", images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Steev Thomas, Full Stack Developer, Manchester" }] },
-    twitter: { card: "summary_large_image", title, description, images: ["/og.jpg"] },
-}
+export const metadata: Metadata = pageMeta(
+    "/hire",
+    "Hire Steev Thomas — Full Stack Developer, Manchester",
+    "The one-minute version: what I do, the results I've had, three projects and how to reach me."
+)
 
 const now = experience[0]
 const masters = education[0]
@@ -67,6 +65,7 @@ function Reach({ className }: { className?: string }) {
 export default function HirePage() {
     return (
         <div className="overflow-x-clip px-4 pb-24 sm:px-[6vw]">
+            <JsonLd data={hireGraph} />
             <header className="pt-12 md:pt-16">
                 <h1 className="font-display text-[clamp(2.6rem,7.4vw,6.5rem)] leading-[0.95] text-reel-bone">
                     Hiring? <span className="block text-reel-sodium sm:inline">One minute.</span>
